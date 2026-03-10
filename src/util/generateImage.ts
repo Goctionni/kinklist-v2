@@ -30,14 +30,31 @@ const stripIds = (data: InKinkCategory[]): ExKinkCategory[] => {
 
 export const generateKinklistImage = (inCategories: InKinkCategory[], ratings: Rating[], username: string, encodeData: boolean): HTMLCanvasElement => {
     const exCategories = stripIds(inCategories);
+
+    const filteredCategories = exCategories
+        .map(cat => ({
+            ...cat,
+            kinks: cat.kinks.filter(kink =>
+                Object.values(kink.ratings).some(r => r !== 'Not Entered')
+            ),
+        }))
+        .filter(cat => cat.kinks.length > 0);
+
+    const usedRatingNames = new Set(
+        filteredCategories.flatMap(cat =>
+            cat.kinks.flatMap(kink => Object.values(kink.ratings))
+        ).filter(r => r !== 'Not Entered')
+    );
+    const filteredRatings = ratings.filter(r => usedRatingNames.has(r.name));
+
     const dataPixels = getDataPixels(username, exCategories, ratings);
-    const { columns, tallestColumnHeight } = divideCategoryColumns(exCategories);
+    const { columns, tallestColumnHeight } = divideCategoryColumns(filteredCategories);
     const { canvasWidth, canvasHeight } = getCanvasDimensions(tallestColumnHeight, dataPixels.length);
     const { canvas, context } = createCanvas(canvasWidth, canvasHeight);
 
     addUsernameToCanvas(context, username);
-    drawLegend(context, ratings, canvasWidth);
-    drawAllColumns(context, columns, ratings, encodeData);
+    drawLegend(context, filteredRatings, canvasWidth);
+    drawAllColumns(context, columns, filteredRatings, encodeData);
     if (encodeData) {
         encodeDataInImage(context, canvasWidth, canvasHeight, dataPixels);
     }
