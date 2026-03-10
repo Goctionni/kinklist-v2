@@ -54,7 +54,7 @@ export default class RatingDialog extends Vue {
 
   model: Rating[] = [];
 
-  @Watch('value', { immediate: true })
+  @Watch('ratings', { immediate: true })
   updateModel(): void {
     this.model = this.ratings.map((r) => ({ ...r }));
   }

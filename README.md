@@ -1,24 +1,32 @@
-# kinklistv2
+# kinklist-v2
+
+New version of kinklist. Kinklist lets you easily share your preferences in kink with others.
 
 ## Project setup
+
 ```
-yarn install
+npm install
 ```
 
-### Compiles and hot-reloads for development
+### Start development server (compiles and hot-reloads)
 ```
-yarn serve
+npm run dev
 ```
 
 ### Compiles and minifies for production
 ```
-yarn build
+npm run build
+```
+
+### Preview production build locally
+```
+npm run preview
 ```
 
 ### Lints and fixes files
 ```
-yarn lint
+npm run lint
 ```
 
 ### Customize configuration
-See [Configuration Reference](https://cli.vuejs.org/config/).
+See [Vite Configuration Reference](https://vitejs.dev/config/).

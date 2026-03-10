@@ -1,1 +1,1 @@
-export const IMGUR_CLIENT_ID = '9db53e5936cd02f';
+export const IMGUR_CLIENT_ID = import.meta.env.VITE_IMGUR_CLIENT_ID ?? '9db53e5936cd02f';
