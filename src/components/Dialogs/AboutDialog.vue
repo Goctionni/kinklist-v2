@@ -18,7 +18,7 @@
       <ul>
         <li><a href="https://github.com/Goctionni/kinklist-v2" target="_blank">Github</a></li>
         <li><a href="https://www.reddit.com/user/Goctionni/" target="_blank">reddit.com/u/Goctionni</a></li>
-        <li>Discord: Goctionni#9137</li>
+        <li>Discord: Goctionni</li>
       </ul>
     </div>
   </Dialog>

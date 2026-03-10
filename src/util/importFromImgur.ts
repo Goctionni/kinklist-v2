@@ -55,7 +55,7 @@ const imageToCanvas = (image: HTMLImageElement): { canvas: HTMLCanvasElement, co
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
   const context = canvas.getContext("2d") as CanvasRenderingContext2D;
-  context.drawImage(image, 0, 0, image.naturalWidth, canvas.height);
+  context.drawImage(image, 0, 0, image.naturalWidth, image.naturalHeight);
   return { canvas, context };
 }
 

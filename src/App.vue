@@ -182,9 +182,10 @@ export default class App extends Vue {
       kinks: [{
         id: generateId(),
         name: 'Example kink',
-        ratings: {
-          General: this.ratings[0].name,
-        },
+        ratings: result.subcategories.reduce((map: Record<string, string>, sub: string) => ({
+          ...map,
+          [sub]: this.ratings[0].name,
+        }), {}),
       }],
     });
   }
@@ -269,7 +270,7 @@ export default class App extends Vue {
     if (!location.hash) return false;
     if (location.hash.length <= 1) return false;
     if (!location.hash.match(/^#[a-zA-Z0-9]{3,10}$/)) return false;
-    const id = location.hash.substr(1);
+    const id = location.hash.slice(1);
     return id;
   }
 
