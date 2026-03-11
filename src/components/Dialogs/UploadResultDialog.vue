@@ -43,7 +43,7 @@ const emit = defineEmits<{
 }>();
 
 const toast = ref('');
-let toastTimeout = 0;
+let toastTimeout: ReturnType<typeof window.setTimeout> | undefined;
 
 const imgurUrlRef = ref<HTMLInputElement | null>(null);
 const viewUrlRef = ref<HTMLInputElement | null>(null);
@@ -62,9 +62,9 @@ function copyToClipboard(refEl: HTMLInputElement | HTMLTextAreaElement | null, u
   }
   toast.value = 'URL copied to clipboard';
   clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => {
+  toastTimeout = window.setTimeout(() => {
     toast.value = '';
-  }, 500) as unknown as number;
+  }, 500);
 }
 </script>
 

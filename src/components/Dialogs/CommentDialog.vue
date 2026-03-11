@@ -42,17 +42,3 @@ onMounted(() => {
   }
 }
 </style>
-
-
-<style lang="scss" scoped>
-.comment-dialog-content {
-  padding: 10px;
-
-  textarea {
-    width: max(100%, 400px);
-    height: 100px;
-    font-family: Arial;
-    font-size: 16px;
-  }
-}
-</style>
