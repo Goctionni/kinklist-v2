@@ -9,6 +9,13 @@
         <Legend :ratings="ratings" @updateRatings="updateRatings($event)" />
         <ExportButton :loading="uploading" @click="exportImage()" />
         <DownloadButton @click="downloadImage()" />
+        <div class="list-mode-container">
+          <label for="listMode">List Mode:</label>
+          <select id="listMode" v-model="listMode">
+            <option value="standard">Standard</option>
+            <option value="detailed">Detailed</option>
+          </select>
+        </div>
         <div class="dropdown-container">
           <button class="dropdown-toggle hide-text" @click="toggleOptions(true)">Options</button>
           <transition name="fade">
@@ -56,7 +63,7 @@
 <script lang="ts">
 import { Component, Vue, Watch } from "vue-property-decorator";
 import { InKink, InKinkCategory } from "./types/kinks";
-import { getDefaultKinkContent, getDefaultRatings } from "./data/default";
+import { getDefaultKinkContent, getDefaultRatings, kinkVisibilityMap, ListMode } from "./data/default";
 import { Rating } from "./types/ratings";
 import { generateKinklistImage } from "./util/generateImage";
 import { uploadImageToImgur } from "./util/uploadToImgur";
@@ -99,9 +106,24 @@ export default class App extends Vue {
   darkMode = false;
   encodeData = true;
   numColumns = 4;
+  listMode: ListMode = 'standard';
 
   public get uploadUrl(): string {
     return this.uploadId ? `https://i.imgur.com/${this.uploadId}.png` : '';
+  }
+
+  public get visibleCategories(): InKinkCategory[] {
+    return this.categories
+      .map((cat) => {
+        const visibleKinks = cat.kinks.filter((kink) => {
+          const key = `${cat.name}::${kink.name}`;
+          const visibility = kinkVisibilityMap.get(key);
+          if (!visibility) return true; // unknown kinks always show
+          return visibility.includes(this.listMode);
+        });
+        return { ...cat, kinks: visibleKinks };
+      })
+      .filter((cat) => cat.kinks.length > 0);
   }
 
   public get columns(): InKinkCategory[][] {
@@ -109,15 +131,15 @@ export default class App extends Vue {
     const headingHeight = 108;
     const rowHeight = 27;
     const totalHeight =
-      this.categories.length * headingHeight +
-      this.categories.map((c) => c.kinks).flat().length * rowHeight;
+      this.visibleCategories.length * headingHeight +
+      this.visibleCategories.map((c) => c.kinks).flat().length * rowHeight;
 
     // Iterate through categories and allocate to columns
     const avgColHeight = totalHeight / this.numColumns;
     let colHeight = 0;
     let col: InKinkCategory[] = [];
     cols.push(col);
-    for (const cat of this.categories) {
+    for (const cat of this.visibleCategories) {
       const catHeight = headingHeight + cat.kinks.length * rowHeight;
       if (colHeight + catHeight / 2 > avgColHeight) {
         col = [];
@@ -664,5 +686,27 @@ input {
   flex-direction: column;
   gap: 1em;
   flex: 1;
+}
+
+.list-mode-container {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  label {
+    font-size: 14px;
+    color: inherit;
+    white-space: nowrap;
+  }
+
+  select {
+    background: #246;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 14px;
+    cursor: pointer;
+  }
 }
 </style>
