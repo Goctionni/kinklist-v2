@@ -1,7 +1,7 @@
 <template>
   <Dialog
     titleText="About"
-    @close="close()"
+    @close="emit('close')"
   >
     <div class="about-dialog-content">
       <p>
@@ -24,22 +24,12 @@
   </Dialog>
 </template>
 
-<script lang="ts">
-import { Component, Emit, Prop, Vue } from "vue-property-decorator";
-
+<script setup lang="ts">
 import Dialog from "./Dialog.vue";
 
-@Component({
-  components: {
-    Dialog,
-  },
-})
-export default class AboutDialog extends Vue {
-  @Prop() message!: string;
-
-  @Emit()
-  close(): void { /* Event emitted */ }
-}
+const emit = defineEmits<{
+  (e: 'close'): void;
+}>();
 </script>
 
 <style lang="scss" scoped>

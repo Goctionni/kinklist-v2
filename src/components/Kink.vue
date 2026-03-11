@@ -9,41 +9,38 @@
   </div>
 </template>
 
-<script lang="ts">
-import { InKink, InKinkCategory } from '@/types/kinks'
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator'
+<script setup lang="ts">
+import { InKink, InKinkCategory } from "@/types/kinks";
+import { PropType, ref, watch } from "vue";
 
-@Component
-export default class KinkComponent extends Vue {
-  @Prop() kink!: InKink;
-  @Prop() category!: InKinkCategory;
+const props = defineProps<{
+  kink: InKink;
+  category: InKinkCategory;
+}>();
 
-  localKink: InKink = {} as InKink;
+const emit = defineEmits<{
+  (e: 'update:kink', kink: InKink): void;
+  (e: 'remove', kink: InKink): void;
+}>();
 
-  created() {
-    this.copyKink(this.kink);
-  }
+// Work with a local mutable copy, and emit to parent on change
+const localKink = ref<InKink>({ ...props.kink });
 
-  @Watch('kink', { deep: true })
-  onKinkChanged(newVal: InKink) {
-    this.copyKink(newVal);
-  }
+watch(() => props.kink, (newVal) => {
+  localKink.value = { ...newVal };
+}, { deep: true });
 
-  copyKink(source: InKink) {
-    this.localKink = { ...source };
-  }
+function emitUpdatedKink() {
+  emit("update:kink", localKink.value);
+}
 
-  emitUpdatedKink() {
-    this.$emit('update:kink', this.localKink);
-  }
+function editKink() {
+  // Here you'd show a dialog, but we just emit up for the demo
+  emitUpdatedKink();
+}
 
-  editKink() {
-    this.emitUpdatedKink();
-  }
-
-  remove() {
-    this.$emit('remove', this.localKink);
-  }
+function remove() {
+  emit("remove", localKink.value);
 }
 </script>
 
@@ -90,13 +87,11 @@ export default class KinkComponent extends Vue {
   opacity: 0.85;
 }
 
-/* If you have a row for each kink (e.g., if this <div class="kink"> is in a list), 
-   add this rule for table-style borders: */
 .kink:not(:last-child) {
   border-bottom: 1px solid #999;
 }
 
-/* Rating indicator polish (edit selector as needed) */
+/* If you later add a visual rating indicator,
 .rating-label,
 .rating-label::before {
   transition: all 0.3s ease-in-out;
@@ -105,4 +100,5 @@ export default class KinkComponent extends Vue {
 .rating-label:hover::before {
   opacity: 0.75;
 }
+*/
 </style>

@@ -1,36 +1,33 @@
 <template>
   <Dialog
     :titleText="`Comment for ${category.name}: ${kink.name}`"
-    @close="close()"
+    @close="emit('close')"
   >
     <div class="comment-dialog-content">
-      <textarea ref="textarea" v-model="kink.comment" />
+      <textarea ref="textareaRef" v-model="kink.comment" />
     </div>
   </Dialog>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { ref, onMounted } from 'vue';
 import { InKink, InKinkCategory } from "@/types/kinks";
-import { Component, Emit, Prop, Vue } from "vue-property-decorator";
-
 import Dialog from "./Dialog.vue";
 
-@Component({
-  components: {
-    Dialog,
-  },
-})
-export default class CommentDialog extends Vue {
-  @Prop() category!: InKinkCategory;
-  @Prop() kink!: InKink;
+defineProps<{
+  category: InKinkCategory;
+  kink: InKink;
+}>();
 
-  @Emit()
-  close(): void { /* Event emitted */ }
+const emit = defineEmits<{
+  (e: 'close'): void;
+}>();
 
-  mounted(): void {
-    (this.$refs.textarea as HTMLTextAreaElement)?.focus();
-  }
-}
+const textareaRef = ref<HTMLTextAreaElement | null>(null);
+
+onMounted(() => {
+  textareaRef.value?.focus();
+});
 </script>
 
 <style lang="scss" scoped>

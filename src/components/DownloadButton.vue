@@ -4,14 +4,13 @@
   </button>
 </template>
 
-<script lang="ts">
-import { Component, Vue } from "vue-property-decorator";
+<script setup lang="ts">
+const emit = defineEmits<{
+  (e: 'click'): void;
+}>();
 
-@Component
-export default class DownloadButton extends Vue {
-  emitClick(): void {
-    this.$emit('click');
-  }
+function emitClick() {
+  emit('click');
 }
 </script>
 

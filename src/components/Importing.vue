@@ -5,12 +5,8 @@
   </main>
 </template>
 
-<script lang="ts">
-import { Component, Vue } from "vue-property-decorator";
-
-@Component
-export default class Importing extends Vue {
-}
+<script setup lang="ts">
+// No logic needed
 </script>
 
 <style lang="scss" scoped>

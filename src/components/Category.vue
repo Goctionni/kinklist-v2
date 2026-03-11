@@ -27,89 +27,76 @@
   </section>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import { InKink, InKinkCategory } from '@/types/kinks'
 import { Rating } from '@/types/ratings';
-import { Vue, Component, Prop, Watch } from 'vue-property-decorator'
+import { ref, watch } from 'vue';
 import { showDialog } from './Dialogs/dialog';
 import EditCategoryDialog from './Dialogs/EditCategoryDialog.vue';
 import Kink from './Kink.vue';
 
-@Component({
-  components: {
-    Kink,
-  },
-})
-export default class Category extends Vue {
-    @Prop() category!: InKinkCategory;
-    @Prop() ratings!: Rating[];
+const props = defineProps<{
+  category: InKinkCategory,
+  ratings: Rating[]
+}>();
 
-    // Local copy of category prop for safe mutation
-    localCategory: InKinkCategory = {} as InKinkCategory;
+const emit = defineEmits<{
+  (e: 'update:category', updated: InKinkCategory): void;
+  (e: 'removeCategory'): void;
+  (e: 'addKink'): void;
+  (e: 'removeKink', kink: InKink): void;
+}>();
 
-    created() {
-      this.copyCategory(this.category);
-    }
+// Deep clone for local mutation (avoid props mutation)
+const localCategory = ref<InKinkCategory>(JSON.parse(JSON.stringify(props.category)));
 
-    @Watch('category', { deep: true })
-    onCategoryChanged(newVal: InKinkCategory) {
-      this.copyCategory(newVal);
-    }
+watch(() => props.category, (newVal) => {
+  localCategory.value = JSON.parse(JSON.stringify(newVal));
+}, { deep: true });
 
-    copyCategory(source: InKinkCategory) {
-      // Shallow clone (works for your current use, not for very deep tree)
-      this.localCategory = {
-        ...source,
-        kinks: [...source.kinks],
-        subcategories: [...source.subcategories],
-      };
-    }
+async function editCategory() {
+  type CategoryModalResult = false | Pick<InKinkCategory, "name" | "subcategories">;
+  const result: CategoryModalResult = await showDialog(EditCategoryDialog, {
+    category: localCategory.value,
+  });
+  if (!result) return;
 
-    async editCategory(): Promise<void> {
-      type CategoryModalResult = false | Pick<InKinkCategory, "name" | "subcategories">;
-      const result: CategoryModalResult = await showDialog(EditCategoryDialog, {
-        category: this.localCategory,
-      });
-      if (!result) return;
-
-      this.localCategory.name = result.name;
-      type Ratings = Record<string, string>;
-      this.localCategory.subcategories = result.subcategories;
-      this.localCategory.kinks = this.localCategory.kinks.map((kink): InKink => {
+  localCategory.value.name = result.name;
+  localCategory.value.subcategories = result.subcategories;
+  localCategory.value.kinks = localCategory.value.kinks.map((kink): InKink => {
+    return {
+      ...kink,
+      ratings: result.subcategories.reduce((ratings, subcategory) => {
         return {
-          ...kink,
-          ratings: result.subcategories.reduce((ratings, subcategory): Ratings => {
-            return {
-              ...ratings,
-              [subcategory]: kink.ratings[subcategory] || this.ratings[0].name
-            };
-          }, {}),
-        }
-      });
-      // Notify parent about the change
-      this.$emit('update:category', this.localCategory);
+          ...ratings,
+          [subcategory]: kink.ratings[subcategory] || props.ratings[0].name
+        };
+      }, {} as Record<string, string>),
     }
+  });
 
-    removeCategory(): void {
-      this.$emit('removeCategory');
-    }
+  emit('update:category', localCategory.value);
+}
 
-    addKink(): void {
-      this.$emit('addKink');
-    }
+function removeCategory() {
+  emit('removeCategory');
+}
 
-    removeKink(kink: InKink): void {
-      this.$emit('removeKink', kink);
-    }
+function addKink() {
+  emit('addKink');
+}
 
-    // Handle updates from Kink child components
-    updateKink(updatedKink: InKink): void {
-      const idx = this.localCategory.kinks.findIndex(k => k.id === updatedKink.id);
-      if (idx !== -1) {
-        this.localCategory.kinks.splice(idx, 1, { ...updatedKink });
-        this.$emit('update:category', this.localCategory); // keep parent synced, if needed
-      }
-    }
+function removeKink(kink: InKink) {
+  emit('removeKink', kink);
+}
+
+// Handle updates from Kink child components
+function updateKink(updatedKink: InKink) {
+  const idx = localCategory.value.kinks.findIndex(k => k.id === updatedKink.id);
+  if (idx !== -1) {
+    localCategory.value.kinks.splice(idx, 1, { ...updatedKink });
+    emit('update:category', localCategory.value);
+  }
 }
 </script>
 

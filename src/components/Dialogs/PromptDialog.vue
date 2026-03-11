@@ -6,7 +6,7 @@
     <div class="prompt-dialog-content">
       <div class="prompt-body">
         <label for="PromptInput">{{ inputLabel }}</label>
-        <input id="PromptInput" type="text" ref="input" v-model="model" @keydown.enter="ok()">
+        <input id="PromptInput" type="text" ref="inputRef" v-model="model" @keydown.enter="ok()">
       </div>
       <div class="actions">
         <button class="dialog-action" @click="close()">Cancel</button>
@@ -16,40 +16,38 @@
   </Dialog>
 </template>
 
-<script lang="ts">
-import { Component, Prop, Vue, Watch } from "vue-property-decorator";
-
+<script setup lang="ts">
+import { ref, watch, onMounted } from 'vue';
 import Dialog from "./Dialog.vue";
 
-@Component({
-  components: {
-    Dialog,
-  },
-})
-export default class PromptDialog extends Vue {
-  @Prop() title!: string;
-  @Prop() inputLabel!: string;
-  @Prop() value!: string;
+const props = defineProps<{
+  title: string;
+  inputLabel: string;
+  value: string;
+}>();
 
-  model = '';
+const emit = defineEmits<{
+  (e: 'close', value: string | false): void;
+}>();
 
-  @Watch('value', { immediate: true })
-  updateModel(): void {
-    this.model = this.value;
-  }
+const model = ref('');
+const inputRef = ref<HTMLInputElement | null>(null);
 
-  close(): void {
-    this.$emit('close', false);
-  }
+watch(() => props.value, (val) => {
+  model.value = val;
+}, { immediate: true });
 
-  ok(): void {
-    this.$emit('close', this.model);
-  }
-
-  mounted(): void {
-    (this.$refs.input as HTMLTextAreaElement)?.focus();
-  }
+function close() {
+  emit('close', false);
 }
+
+function ok() {
+  emit('close', model.value);
+}
+
+onMounted(() => {
+  inputRef.value?.focus();
+});
 </script>
 
 <style lang="scss" scoped>
