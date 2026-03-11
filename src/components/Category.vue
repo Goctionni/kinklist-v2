@@ -1,7 +1,7 @@
 <template>
   <section class="kink-category">
     <header>
-      <h2>{{ category.name }}</h2>
+      <h2>{{ localCategory.name }}</h2>
       <button class="add-icon add-kink icon-button" @click="addKink()">
         <span class="sr-only tooltip">Add Kink</span>
       </button>
@@ -14,12 +14,13 @@
     </header>
     <div class="category-kinks">
       <Kink
-        v-for="kink in category.kinks"
-        :key="`${category.id}-${kink.id}`"
+        v-for="kink in localCategory.kinks"
+        :key="`${localCategory.id}-${kink.id}`"
         :kink="kink"
-        :category="category"
+        :category="localCategory"
         :ratings="ratings"
         @remove="removeKink(kink)"
+        @update:kink="updateKink"
         class="kink-item"
       />
     </div>
@@ -29,7 +30,7 @@
 <script lang="ts">
 import { InKink, InKinkCategory } from '@/types/kinks'
 import { Rating } from '@/types/ratings';
-import { Vue, Component, Prop } from 'vue-property-decorator'
+import { Vue, Component, Prop, Watch } from 'vue-property-decorator'
 import { showDialog } from './Dialogs/dialog';
 import EditCategoryDialog from './Dialogs/EditCategoryDialog.vue';
 import Kink from './Kink.vue';
@@ -43,17 +44,38 @@ export default class Category extends Vue {
     @Prop() category!: InKinkCategory;
     @Prop() ratings!: Rating[];
 
+    // Local copy of category prop for safe mutation
+    localCategory: InKinkCategory = {} as InKinkCategory;
+
+    created() {
+      this.copyCategory(this.category);
+    }
+
+    @Watch('category', { deep: true })
+    onCategoryChanged(newVal: InKinkCategory) {
+      this.copyCategory(newVal);
+    }
+
+    copyCategory(source: InKinkCategory) {
+      // Shallow clone (works for your current use, not for very deep tree)
+      this.localCategory = {
+        ...source,
+        kinks: [...source.kinks],
+        subcategories: [...source.subcategories],
+      };
+    }
+
     async editCategory(): Promise<void> {
       type CategoryModalResult = false | Pick<InKinkCategory, "name" | "subcategories">;
       const result: CategoryModalResult = await showDialog(EditCategoryDialog, {
-        category: this.category,
+        category: this.localCategory,
       });
       if (!result) return;
 
-      this.category.name = result.name;
+      this.localCategory.name = result.name;
       type Ratings = Record<string, string>;
-      this.category.subcategories = result.subcategories;
-      this.category.kinks = this.category.kinks.map((kink): InKink => {
+      this.localCategory.subcategories = result.subcategories;
+      this.localCategory.kinks = this.localCategory.kinks.map((kink): InKink => {
         return {
           ...kink,
           ratings: result.subcategories.reduce((ratings, subcategory): Ratings => {
@@ -64,6 +86,8 @@ export default class Category extends Vue {
           }, {}),
         }
       });
+      // Notify parent about the change
+      this.$emit('update:category', this.localCategory);
     }
 
     removeCategory(): void {
@@ -76,6 +100,15 @@ export default class Category extends Vue {
 
     removeKink(kink: InKink): void {
       this.$emit('removeKink', kink);
+    }
+
+    // Handle updates from Kink child components
+    updateKink(updatedKink: InKink): void {
+      const idx = this.localCategory.kinks.findIndex(k => k.id === updatedKink.id);
+      if (idx !== -1) {
+        this.localCategory.kinks.splice(idx, 1, { ...updatedKink });
+        this.$emit('update:category', this.localCategory); // keep parent synced, if needed
+      }
     }
 }
 </script>
