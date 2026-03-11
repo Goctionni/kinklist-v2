@@ -23,15 +23,14 @@
               <div class="backdrop" @click="toggleOptions(false)"></div>
               <div class="options-dropdown-content">
                 <div class="option checkbox">
-                  <input type="checkbox" id="darkmode" v-model="darkMode">
+                  <input type="checkbox" id="darkmode" v-model="darkMode" />
                   <label for="darkmode">Dark mode</label>
                 </div>
                 <div class="option checkbox">
-                  <input type="checkbox" id="encodeData" v-model="encodeData">
+                  <input type="checkbox" id="encodeData" v-model="encodeData" />
                   <label for="encodeData">Encode data</label>
                 </div>
                 <button class="about-btn" @click="showAbout()">About</button>
-                <!-- Client ID input removed! -->
               </div>
             </div>
           </transition>
@@ -58,8 +57,233 @@
 </template>
 
 <script setup lang="ts">
-// Your full composition API script here.
-// No references to clientId, only use IMGUR_CLIENT_ID from constants.ts in upload logic.
+import { ref, computed, onMounted, watch } from "vue";
+import { InKink, InKinkCategory } from "./types/kinks";
+import { getDefaultKinkContent, getDefaultRatings, kinkVisibilityMap, ListMode } from "./data/default";
+import { Rating } from "./types/ratings";
+import { generateKinklistImage } from "./util/generateImage";
+import { uploadImageToImgur } from "./util/uploadToImgur";
+import { importDataFromImgur } from "./util/importFromImgur";
+import { showDialog } from './components/Dialogs/dialog';
+import Category from "./components/Category.vue";
+import UploadResultDialog from "./components/Dialogs/UploadResultDialog.vue";
+import PromptDialog from "./components/Dialogs/PromptDialog.vue";
+import ErrorDialog from "./components/Dialogs/ErrorDialog.vue";
+import AboutDialog from "./components/Dialogs/AboutDialog.vue";
+import EditCategoryDialog from "./components/Dialogs/EditCategoryDialog.vue";
+import ExportButton from "./components/ExportButton.vue";
+import DownloadButton from "./components/DownloadButton.vue";
+import Importing from "./components/Importing.vue";
+import Legend from "./components/Legend.vue";
+import { generateId } from "./util/idGenerator";
+import { downloadImage } from "./util/downloadImage";
+import { IMGUR_CLIENT_ID } from "./constants";
+
+const ratings = ref<Rating[]>([]);
+const categories = ref<InKinkCategory[]>([]);
+const username = ref('');
+const uploadId = ref('');
+const uploading = ref(false);
+const importing = ref(false);
+
+const showOptions = ref(false);
+const darkMode = ref(false);
+const encodeData = ref(true);
+const numColumns = ref(4);
+const listMode = ref<ListMode>('standard');
+
+function toggleOptions(newValue: boolean) {
+  showOptions.value = newValue;
+  if (newValue) {
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.body.style.overflow = 'auto';
+  }
+}
+
+const uploadUrl = computed(() => uploadId.value ? `https://i.imgur.com/${uploadId.value}.png` : '');
+
+const visibleCategories = computed(() => {
+  return categories.value
+    .map((cat) => {
+      const visibleKinks = cat.kinks.filter((kink) => {
+        const key = `${cat.name}::${kink.name}`;
+        const visibility = kinkVisibilityMap.get(key);
+        if (!visibility) return true;
+        return visibility.includes(listMode.value);
+      });
+      return { ...cat, kinks: visibleKinks };
+    })
+    .filter((cat) => cat.kinks.length > 0);
+});
+
+const columns = computed(() => {
+  const cols: InKinkCategory[][] = [];
+  const headingHeight = 108;
+  const rowHeight = 27;
+  const totalHeight =
+    visibleCategories.value.length * headingHeight +
+    visibleCategories.value.map((c) => c.kinks).flat().length * rowHeight;
+
+  const avgColHeight = totalHeight / numColumns.value;
+  let colHeight = 0;
+  let col: InKinkCategory[] = [];
+  cols.push(col);
+  for (const cat of visibleCategories.value) {
+    const catHeight = headingHeight + cat.kinks.length * rowHeight;
+    if (colHeight + catHeight / 2 > avgColHeight) {
+      col = [];
+      cols.push(col);
+      colHeight = 0;
+    }
+    col.push(cat);
+    colHeight += catHeight;
+  }
+  return cols;
+});
+
+watch(darkMode, (val) => {
+  if (val) document.body.classList.add('theme-dark');
+  else document.body.classList.remove('theme-dark');
+});
+
+onMounted(async () => {
+  if (!(await tryLoadImgurData())) {
+    loadDefaults();
+  }
+  updateNumColumns();
+  window.addEventListener('resize', () => {
+    updateNumColumns();
+  });
+});
+
+function updateNumColumns() {
+  const screenWidth = Math.min(window.innerWidth, 1740);
+  numColumns.value = Math.max(1, Math.floor(screenWidth / 400));
+}
+
+function onDownloadImage() {
+  const canvas = generateKinklistImage(categories.value, ratings.value, username.value, encodeData.value);
+  downloadImage(canvas);
+}
+
+async function exportImage() {
+  try {
+    uploading.value = true;
+    const canvas = generateKinklistImage(categories.value, ratings.value, username.value, encodeData.value);
+    const id = await uploadImageToImgur(canvas, IMGUR_CLIENT_ID);
+    const hasAnyComment = categories.value.some((c) => c.kinks.some((k) => k.comment));
+    showDialog(UploadResultDialog, { uploadId: id, hasEncodedData: encodeData.value && hasAnyComment });
+  } catch (ex) {
+    showDialog(ErrorDialog, { message: "Something went wrong uploading the image" });
+    console.error("Something went wrong uploading kinklist");
+    console.error(ex);
+  }
+  uploading.value = false;
+}
+
+function showAbout() {
+  toggleOptions(false);
+  showDialog(AboutDialog, {});
+}
+
+async function addCategory() {
+  type CategoryModalResult = false | Pick<InKinkCategory, 'name' | 'subcategories'>;
+  const result: CategoryModalResult = await showDialog(EditCategoryDialog, {});
+  if (!result) return;
+
+  categories.value.push({
+    id: generateId(),
+    name: result.name,
+    subcategories: result.subcategories,
+    kinks: [{
+      id: generateId(),
+      name: 'Example kink',
+      ratings: result.subcategories.reduce((map: Record<string, string>, sub: string) => ({
+        ...map,
+        [sub]: ratings.value[0].name,
+      }), {}),
+    }],
+  });
+}
+
+function removeCategory(category: InKinkCategory) {
+  categories.value = categories.value.filter(c => c != category);
+}
+
+async function addKink(category: InKinkCategory) {
+  const newKinkName: false | string = await showDialog(PromptDialog, {
+    title: 'Add kink',
+    inputLabel: 'Kink name:',
+    value: '',
+  });
+  if (newKinkName) {
+    category.kinks.push({
+      id: generateId(),
+      name: newKinkName,
+      ratings: category.subcategories.reduce((map: Record<string, string>, rating: string): Record<string, string> => {
+        return { ...map, [rating]: ratings.value[0].name };
+      }, {}),
+    });
+  }
+}
+
+function removeKink(category: InKinkCategory, kink: InKink) {
+  category.kinks = category.kinks.filter(ck => ck.id !== kink.id);
+}
+
+function updateRatings(newRatings: Rating[]) {
+  type KinkRatings = Record<string, string>;
+  ratings.value = newRatings.map((r) => ({ ...r }));
+  for (const category of categories.value) {
+    for (const kink of category.kinks) {
+      kink.ratings = category.subcategories.reduce((ratingMap: KinkRatings, subcategory): KinkRatings => {
+        const rating = newRatings.some(nr => nr.name === kink.ratings[subcategory])
+          ? kink.ratings[subcategory]
+          : newRatings[0].name;
+        return {
+          ...ratingMap,
+          [subcategory]: rating,
+        };
+      }, {});
+    }
+  }
+}
+
+async function tryLoadImgurData(): Promise<boolean> {
+  const id = getImgurHash();
+  if (!id) return false;
+
+  try {
+    importing.value = true;
+    const { categories: cats, ratings: rts, username: uname } = await importDataFromImgur(id);
+    username.value = uname;
+    categories.value = cats;
+    ratings.value = rts;
+    importing.value = false;
+    return true;
+  } catch (ex) {
+    showDialog(ErrorDialog, { message: "Something went wrong parsing loading kinklist data" });
+    console.error("Something went wrong downloading/parsing kinklist");
+    console.error(ex);
+    importing.value = false;
+    return false;
+  }
+}
+
+function getImgurHash(): false | string {
+  if (!location.hash) return false;
+  if (location.hash.length <= 1) return false;
+  if (!location.hash.match(/^#[a-zA-Z0-9]{3,10}$/)) return false;
+  const id = location.hash.slice(1);
+  return id;
+}
+
+function loadDefaults() {
+  username.value = '';
+  ratings.value = getDefaultRatings();
+  categories.value = getDefaultKinkContent(ratings.value[0].name);
+}
 </script>
 
 <style>
@@ -207,10 +431,6 @@ header {
       height: 37px;
     }
   }
-}
-
-.client-id {
-  display: none; /* Optional: ensure hidden if accidentally left */
 }
 
 h1 {
