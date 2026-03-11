@@ -157,8 +157,8 @@ input[type="radio"] {
 .rating-wrapper label {
   position: relative;
   display: block;
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
   cursor: pointer;
 
   &::before,
@@ -176,15 +176,16 @@ input[type="radio"] {
   }
 
   &::after {
-    border: solid rgba(0, 0, 0, 0.5) 1px;
+    border: 1px solid #444;
   }
 
   &:hover {
+    transform: scale(1.15);
     &::before {
       opacity: 0.7;
     }
     &::after {
-      border: solid #000 2px;
+      border: 2px solid #000;
     }
   }
 }
@@ -195,8 +196,11 @@ input[type="radio"] {
   }
 
   &::after {
-    border: solid #000 2px;
+    border: 2px solid #000;
   }
+
+  box-shadow: 0 0 0 2px #000;
+  border-radius: 50%;
 }
 
 .kink-item .kink-actions .icon-button {
