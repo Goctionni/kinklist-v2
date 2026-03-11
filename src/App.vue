@@ -1,5 +1,5 @@
 <template>
-  <transition name="fade">
+  <transition name="fade" mode="out-in">
     <Importing v-if="importing" />
     <div v-else class="app">
       <header>
@@ -8,7 +8,7 @@
         <div class="spacer"></div>
         <Legend :ratings="ratings" @updateRatings="updateRatings($event)" />
         <ExportButton :loading="uploading" @click="exportImage()" />
-        <DownloadButton @click="downloadImage()" />
+        <DownloadButton @click="onDownloadImage()" />
         <div class="list-mode-container">
           <label for="listMode">List Mode:</label>
           <select id="listMode" v-model="listMode">
@@ -60,8 +60,8 @@
   </transition>
 </template>
 
-<script lang="ts">
-import { Component, Vue, Watch } from "vue-property-decorator";
+<script setup lang="ts">
+import { ref, computed, onMounted, watch } from "vue";
 import { InKink, InKinkCategory } from "./types/kinks";
 import { getDefaultKinkContent, getDefaultRatings, kinkVisibilityMap, ListMode } from "./data/default";
 import { Rating } from "./types/ratings";
@@ -85,228 +85,210 @@ import { generateId } from "./util/idGenerator";
 import { downloadImage } from "./util/downloadImage";
 import { IMGUR_CLIENT_ID } from "./constants";
 
-@Component({
-  components: {
-    Category,
-    ExportButton,
-    DownloadButton,
-    Importing,
-    Legend,
-  },
-})
-export default class App extends Vue {
-  ratings: Rating[] = [];
-  categories: InKinkCategory[] = [];
-  username = "";
-  uploadId = "";
-  clientId = IMGUR_CLIENT_ID;
-  uploading = false;
-  importing = false;
-  showOptions = false;
-  darkMode = false;
-  encodeData = true;
-  numColumns = 4;
-  listMode: ListMode = 'standard';
+const ratings = ref<Rating[]>([]);
+const categories = ref<InKinkCategory[]>([]);
+const username = ref('');
+const uploadId = ref('');
+const clientId = ref(IMGUR_CLIENT_ID);
+const uploading = ref(false);
+const importing = ref(false);
+const showOptions = ref(false);
+const darkMode = ref(false);
+const encodeData = ref(true);
+const numColumns = ref(4);
+const listMode = ref<ListMode>('standard');
 
-  public get uploadUrl(): string {
-    return this.uploadId ? `https://i.imgur.com/${this.uploadId}.png` : '';
-  }
+const uploadUrl = computed(() => uploadId.value ? `https://i.imgur.com/${uploadId.value}.png` : '');
 
-  public get visibleCategories(): InKinkCategory[] {
-    return this.categories
-      .map((cat) => {
-        const visibleKinks = cat.kinks.filter((kink) => {
-          const key = `${cat.name}::${kink.name}`;
-          const visibility = kinkVisibilityMap.get(key);
-          if (!visibility) return true; // unknown kinks always show
-          return visibility.includes(this.listMode);
-        });
-        return { ...cat, kinks: visibleKinks };
-      })
-      .filter((cat) => cat.kinks.length > 0);
-  }
-
-  public get columns(): InKinkCategory[][] {
-    const cols: InKinkCategory[][] = [];
-    const headingHeight = 108;
-    const rowHeight = 27;
-    const totalHeight =
-      this.visibleCategories.length * headingHeight +
-      this.visibleCategories.map((c) => c.kinks).flat().length * rowHeight;
-
-    // Iterate through categories and allocate to columns
-    const avgColHeight = totalHeight / this.numColumns;
-    let colHeight = 0;
-    let col: InKinkCategory[] = [];
-    cols.push(col);
-    for (const cat of this.visibleCategories) {
-      const catHeight = headingHeight + cat.kinks.length * rowHeight;
-      if (colHeight + catHeight / 2 > avgColHeight) {
-        col = [];
-        cols.push(col);
-        colHeight = 0;
-      }
-      col.push(cat);
-      colHeight += catHeight;
-    }
-    return cols;
-  }
-
-  public async created(): Promise<void> {
-    if (!(await this.tryLoadImgurData())) {
-      this.loadDefaults();
-    }
-    this.updateNumColumns();
-    window.addEventListener('resize', () => {
-      this.updateNumColumns();
-    });
-  }
-
-  public updateNumColumns(): void {
-    const screenWidth = Math.min(window.innerWidth, 1740);
-    this.numColumns = Math.max(1, Math.floor(screenWidth / 400));
-  }
-
-  public downloadImage(): void {
-    const canvas = generateKinklistImage(this.categories, this.ratings, this.username, this.encodeData);
-    downloadImage(canvas);
-  }
-
-  public async exportImage(): Promise<void> {
-    try {
-      this.uploading = true;
-      const canvas = generateKinklistImage(this.categories, this.ratings, this.username, this.encodeData);
-      const id = await uploadImageToImgur(canvas, this.clientId);
-      const hasAnyComment = this.categories.some((c) => c.kinks.some((k) => k.comment));
-      showDialog(UploadResultDialog, { uploadId: id, hasEncodedData: this.encodeData && hasAnyComment });
-    } catch (ex) {
-      showDialog(ErrorDialog, { message: "Something went wrong uploading the image" });
-      console.error("Something went wrong uploading kinklist");
-      console.error(ex);
-    }
-    this.uploading = false;
-  }
-
-  public showAbout(): void {
-    this.toggleOptions(false);
-    showDialog(AboutDialog, {});
-  }
-
-  public async addCategory(): Promise<void> {
-    type CategoryModalResult = false | Pick<InKinkCategory, "name" | "subcategories">;
-    const result: CategoryModalResult = await showDialog(EditCategoryDialog, {});
-    if (!result) return;
-
-    this.categories.push({
-      id: generateId(),
-      name: result.name,
-      subcategories: result.subcategories,
-      kinks: [{
-        id: generateId(),
-        name: 'Example kink',
-        ratings: result.subcategories.reduce((map: Record<string, string>, sub: string) => ({
-          ...map,
-          [sub]: this.ratings[0].name,
-        }), {}),
-      }],
-    });
-  }
-
-  public removeCategory(category: InKinkCategory): void {
-    this.categories = this.categories.filter(c => c != category);
-  }
-
-  public async addKink(category: InKinkCategory): Promise<void> {
-    const newKinkName: false | string = await showDialog(PromptDialog, {
-      title: 'Add kink',
-      inputLabel: 'Kink name:',
-      value: '',
-    });
-    if (newKinkName) {
-      category.kinks.push({
-        id: generateId(),
-        name: newKinkName,
-        ratings: category.subcategories.reduce((map: Record<string, string>, rating: string): Record<string, string> => {
-          return { ...map, [rating]: this.ratings[0].name };
-        }, {}),
+const visibleCategories = computed(() => {
+  return categories.value
+    .map((cat) => {
+      const visibleKinks = cat.kinks.filter((kink) => {
+        const key = `${cat.name}::${kink.name}`;
+        const visibility = kinkVisibilityMap.get(key);
+        if (!visibility) return true;
+        return visibility.includes(listMode.value);
       });
+      return { ...cat, kinks: visibleKinks };
+    })
+    .filter((cat) => cat.kinks.length > 0);
+});
+
+const columns = computed(() => {
+  const cols: InKinkCategory[][] = [];
+  const headingHeight = 108;
+  const rowHeight = 27;
+  const totalHeight =
+    visibleCategories.value.length * headingHeight +
+    visibleCategories.value.map((c) => c.kinks).flat().length * rowHeight;
+
+  const avgColHeight = totalHeight / numColumns.value;
+  let colHeight = 0;
+  let col: InKinkCategory[] = [];
+  cols.push(col);
+  for (const cat of visibleCategories.value) {
+    const catHeight = headingHeight + cat.kinks.length * rowHeight;
+    if (colHeight + catHeight / 2 > avgColHeight) {
+      col = [];
+      cols.push(col);
+      colHeight = 0;
+    }
+    col.push(cat);
+    colHeight += catHeight;
+  }
+  return cols;
+});
+
+watch(darkMode, (val) => {
+  if (val) document.body.classList.add('theme-dark');
+  else document.body.classList.remove('theme-dark');
+});
+
+onMounted(async () => {
+  if (!(await tryLoadImgurData())) {
+    loadDefaults();
+  }
+  updateNumColumns();
+  window.addEventListener('resize', () => {
+    updateNumColumns();
+  });
+});
+
+function updateNumColumns() {
+  const screenWidth = Math.min(window.innerWidth, 1740);
+  numColumns.value = Math.max(1, Math.floor(screenWidth / 400));
+}
+
+function onDownloadImage() {
+  const canvas = generateKinklistImage(categories.value, ratings.value, username.value, encodeData.value);
+  downloadImage(canvas);
+}
+
+async function exportImage() {
+  try {
+    uploading.value = true;
+    const canvas = generateKinklistImage(categories.value, ratings.value, username.value, encodeData.value);
+    const id = await uploadImageToImgur(canvas, clientId.value);
+    const hasAnyComment = categories.value.some((c) => c.kinks.some((k) => k.comment));
+    showDialog(UploadResultDialog, { uploadId: id, hasEncodedData: encodeData.value && hasAnyComment });
+  } catch (ex) {
+    showDialog(ErrorDialog, { message: "Something went wrong uploading the image" });
+    console.error("Something went wrong uploading kinklist");
+    console.error(ex);
+  }
+  uploading.value = false;
+}
+
+function showAbout() {
+  toggleOptions(false);
+  showDialog(AboutDialog, {});
+}
+
+async function addCategory() {
+  type CategoryModalResult = false | Pick<InKinkCategory, 'name' | 'subcategories'>;
+  const result: CategoryModalResult = await showDialog(EditCategoryDialog, {});
+  if (!result) return;
+
+  categories.value.push({
+    id: generateId(),
+    name: result.name,
+    subcategories: result.subcategories,
+    kinks: [{
+      id: generateId(),
+      name: 'Example kink',
+      ratings: result.subcategories.reduce((map: Record<string, string>, sub: string) => ({
+        ...map,
+        [sub]: ratings.value[0].name,
+      }), {}),
+    }],
+  });
+}
+
+function removeCategory(category: InKinkCategory) {
+  categories.value = categories.value.filter(c => c != category);
+}
+
+async function addKink(category: InKinkCategory) {
+  const newKinkName: false | string = await showDialog(PromptDialog, {
+    title: 'Add kink',
+    inputLabel: 'Kink name:',
+    value: '',
+  });
+  if (newKinkName) {
+    category.kinks.push({
+      id: generateId(),
+      name: newKinkName,
+      ratings: category.subcategories.reduce((map: Record<string, string>, rating: string): Record<string, string> => {
+        return { ...map, [rating]: ratings.value[0].name };
+      }, {}),
+    });
+  }
+}
+
+function removeKink(category: InKinkCategory, kink: InKink) {
+  category.kinks = category.kinks.filter(ck => ck.id !== kink.id);
+}
+
+function updateRatings(newRatings: Rating[]) {
+  type KinkRatings = Record<string, string>;
+  ratings.value = newRatings.map((r) => ({ ...r }));
+  for (const category of categories.value) {
+    for (const kink of category.kinks) {
+      kink.ratings = category.subcategories.reduce((ratingMap: KinkRatings, subcategory): KinkRatings => {
+        const rating = newRatings.some(nr => nr.name === kink.ratings[subcategory])
+          ? kink.ratings[subcategory]
+          : newRatings[0].name;
+        return {
+          ...ratingMap,
+          [subcategory]: rating,
+        };
+      }, {});
     }
   }
+}
 
-  public removeKink(category: InKinkCategory, kink: InKink): void {
-    category.kinks = category.kinks.filter(ck => ck.id !== kink.id);
+function toggleOptions(newValue: boolean) {
+  showOptions.value = newValue;
+  if (newValue) {
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.body.style.overflow = 'auto';
   }
+}
 
-  public updateRatings(newRatings: Rating[]): void {
-    type KinkRatings = Record<string, string>;
-    this.ratings = newRatings.map((r) => ({ ...r }));
-    for (const category of this.categories) {
-      for (const kink of category.kinks) {
-        kink.ratings = category.subcategories.reduce((ratings: KinkRatings, subcategory): KinkRatings => {
-          const rating = newRatings.some(nr => nr.name === kink.ratings[subcategory])
-            ? kink.ratings[subcategory]
-            : newRatings[0].name;
-          return {
-            ...ratings,
-            [subcategory]: rating,
-          };
-        }, {});
-      }
-    }
+async function tryLoadImgurData(): Promise<boolean> {
+  const id = getImgurHash();
+  if (!id) return false;
+
+  try {
+    importing.value = true;
+    const { categories: cats, ratings: rts, username: uname } = await importDataFromImgur(id);
+    username.value = uname;
+    categories.value = cats;
+    ratings.value = rts;
+    importing.value = false;
+    return true;
+  } catch (ex) {
+    showDialog(ErrorDialog, { message: "Something went wrong parsing loading kinklist data" });
+    console.error("Something went wrong downloading/parsing kinklist");
+    console.error(ex);
+    importing.value = false;
+    return false;
   }
+}
 
-  public toggleOptions(newValue: boolean): void {
-    this.showOptions = newValue;
-    if (newValue) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'auto';
-    }
-  }
+function getImgurHash(): false | string {
+  if (!location.hash) return false;
+  if (location.hash.length <= 1) return false;
+  if (!location.hash.match(/^#[a-zA-Z0-9]{3,10}$/)) return false;
+  const id = location.hash.slice(1);
+  return id;
+}
 
-  private async tryLoadImgurData(): Promise<boolean> {
-    // Get the hash
-    const id = this.getImgurHash();
-    // If there is no hash, no download happens
-    if (!id) return false;
-
-    try {
-      // Download image
-      this.importing = true;
-      const { categories, ratings, username } = await importDataFromImgur(id);
-      this.username = username
-      this.categories = categories;
-      this.ratings = ratings;
-      this.importing = false;
-      return true;
-    } catch (ex) {
-      showDialog(ErrorDialog, { message: "Something went wrong parsing loading kinklist data" });
-      console.error("Something went wrong downloading/parsing kinklist");
-      console.error(ex);
-      this.importing = false;
-      return false;
-    }
-  }
-
-  private getImgurHash(): false | string {
-    if (!location.hash) return false;
-    if (location.hash.length <= 1) return false;
-    if (!location.hash.match(/^#[a-zA-Z0-9]{3,10}$/)) return false;
-    const id = location.hash.slice(1);
-    return id;
-  }
-
-  private loadDefaults(): void {
-    this.username = "";
-    this.ratings = getDefaultRatings();
-    this.categories = getDefaultKinkContent(this.ratings[0].name);
-  }
-
-  @Watch('darkMode')
-  updateDarkMode(): void {
-    if (this.darkMode) document.body.classList.add('theme-dark');
-    else document.body.classList.remove('theme-dark');
-  }
+function loadDefaults() {
+  username.value = '';
+  ratings.value = getDefaultRatings();
+  categories.value = getDefaultKinkContent(ratings.value[0].name);
 }
 </script>
 
@@ -467,7 +449,7 @@ body.theme-dark {
 .fade-enter-active, .fade-leave-active {
   transition: opacity .35s;
 }
-.fade-enter, .fade-leave-to {
+.fade-enter-from, .fade-leave-to {
   opacity: 0;
 }
 </style>

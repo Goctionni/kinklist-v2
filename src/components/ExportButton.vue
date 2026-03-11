@@ -7,17 +7,18 @@
   </button>
 </template>
 
-<script lang="ts">
-import { Component, Prop, Vue } from "vue-property-decorator";
+<script setup lang="ts">
+const props = defineProps<{
+  loading: boolean;
+}>();
 
-@Component
-export default class ExportButton extends Vue {
-  @Prop() loading!: boolean;
+const emit = defineEmits<{
+  (e: 'click'): void;
+}>();
 
-  emitClick(): void {
-    if (!this.loading) {
-      this.$emit('click');
-    }
+function emitClick() {
+  if (!props.loading) {
+    emit('click');
   }
 }
 </script>
@@ -86,7 +87,7 @@ rect {
 .slide-enter-active, .slide-leave-active {
   transition: all .35s;
 }
-.slide-enter {
+.slide-enter-from {
   opacity: 0;
   transform: translateY(-50%);
 }

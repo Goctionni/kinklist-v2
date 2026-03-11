@@ -38,42 +38,39 @@
   </Dialog>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { ref, watch } from 'vue';
 import { Rating } from "@/types/ratings";
-import { Component, Prop, Vue, Watch } from "vue-property-decorator";
-
 import Dialog from "./Dialog.vue";
 
-@Component({
-  components: {
-    Dialog,
-  },
-})
-export default class RatingDialog extends Vue {
-  @Prop() ratings!: Rating[];
+const props = defineProps<{
+  ratings: Rating[];
+}>();
 
-  model: Rating[] = [];
+const emit = defineEmits<{
+  (e: 'close', value: false | Rating[]): void;
+}>();
 
-  @Watch('ratings', { immediate: true })
-  updateModel(): void {
-    this.model = this.ratings.map((r) => ({ ...r }));
-  }
+const model = ref<Rating[]>([]);
 
-  remove(index: number): void {
-    this.model.splice(index, 1);
-  }
+watch(() => props.ratings, (r) => {
+  model.value = r.map((rating) => ({ ...rating }));
+}, { immediate: true });
 
-  add(): void {
-    this.model.push({ name: '', color: '#000' });
-  }
+function remove(index: number) {
+  model.value.splice(index, 1);
+}
 
-  close(): void {
-    this.$emit('close', false);
-  }
+function add() {
+  model.value.push({ name: '', color: '#000' });
+}
 
-  ok(): void {
-    this.$emit('close', this.model.map((r) => ({ ...r })).filter((r) => r));
-  }
+function close() {
+  emit('close', false);
+}
+
+function ok() {
+  emit('close', model.value.map((r) => ({ ...r })).filter(Boolean) as Rating[]);
 }
 </script>
 
