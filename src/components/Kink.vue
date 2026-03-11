@@ -103,9 +103,14 @@ export default class Kink extends Vue {
   grid-template-areas: 
     "name actions"
     "ratings comment"; 
-  padding: .25em 0;
+  padding: 4px;
   position: relative;
   isolation: isolate;
+  border-bottom: solid #999 1px;
+
+  &:last-child {
+    border-bottom: none;
+  }
 
   &:hover::before {
     content: '';
@@ -160,6 +165,7 @@ input[type="radio"] {
   width: 15px;
   height: 15px;
   cursor: pointer;
+  transition: all 0.3s ease-in-out;
 
   &::before,
   &::after {
@@ -168,6 +174,7 @@ input[type="radio"] {
     display: block;
     inset: 0;
     border-radius: 50%;
+    transition: all 0.3s ease-in-out;
   }
 
   &::before {
@@ -181,7 +188,7 @@ input[type="radio"] {
 
   &:hover {
     &::before {
-      opacity: 0.7;
+      opacity: 0.75;
     }
     &::after {
       border: solid #000 2px;

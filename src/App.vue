@@ -318,7 +318,8 @@ export default class App extends Vue {
 }
 body,
 html {
-  font-family: Arial;
+  font-family: 'Verdana', 'Arial', sans-serif;
+  font-size: 12px;
   padding: 0;
   margin: 0;
   width: 100%;
@@ -533,7 +534,7 @@ main {
 }
 
 .dropdown-toggle {
-  background-color: #246;
+  background-color: #4980ae;
   border: 0;
   border-radius: 4px;
   position: relative;
@@ -544,6 +545,7 @@ main {
   justify-content: center;
   height: 100%;
   width: 37px;
+  transition: all 0.3s ease-in-out;
 
   &::before {
     position: absolute;
@@ -554,6 +556,10 @@ main {
     width: 40%;
     height: 40%;
     transform: translateY(-25%) rotate(45deg);
+  }
+
+  &:hover {
+    opacity: 0.85;
   }
 }
 
@@ -655,7 +661,7 @@ input {
   position: fixed;
   bottom: 1em;
   right: 1em;
-  background-color: #246;
+  background-color: #4980ae;
   font-size: 1.5em;
   cursor: pointer;
   width: 50px;
@@ -669,7 +675,7 @@ input {
   }
 
   &:hover {
-    background-color: #369;
+    background-color: #5a94bd;
 
     &::before {
       transform: rotate(90deg);
@@ -698,7 +704,7 @@ input {
     white-space: nowrap;
   }
   select {
-    background: #246;
+    background: #4980ae;
     color: #fff;
     border: none;
     border-radius: 4px;

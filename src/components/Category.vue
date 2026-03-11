@@ -84,18 +84,27 @@ export default class Category extends Vue {
 .kink-category {
   background-color: #FFF;
   border-radius: 3px;
-  padding: .5em;
+  padding: 0 0 .25em;
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%), 0 1px 2px rgb(0 0 0 / 24%);
+  border: solid #999 1px;
 }
 
 header {
   display: flex;
   align-items: center;
   gap: .2em;
+  background-color: #666;
+  color: #FFF;
+  padding: 4px 8px;
+  border-bottom: solid #999 1px;
+  border-radius: 2px 2px 0 0;
 }
 
 h2 {
   flex: 1;
+  font-size: 18px;
+  margin: 0;
+  padding: 0;
 }
 
 button {
@@ -103,9 +112,10 @@ button {
   aspect-ratio: 1;
   border: 0;
   cursor: pointer;
+  color: #FFF;
 
   &:hover {
-    background-color: rgba(0, 0, 0, .1);
+    background-color: rgba(255, 255, 255, 0.2);
   }
 }
 
@@ -117,35 +127,20 @@ button {
 }
 
 .add-kink {
-  outline: solid rgba(0, 128, 0, .5) 1px;
+  outline: solid rgba(255, 255, 255, 0.5) 1px;
   outline-offset: -1px;
-  filter: saturate(0);
-  color: #090;
-
-  &:hover {
-    filter: saturate(1);
-  }
+  color: #FFF;
 }
 
 .edit-category {
-  outline: solid rgba(0, 0, 228, .4) 1px;
+  outline: solid rgba(255, 255, 255, 0.4) 1px;
   outline-offset: -1px;
-  filter: saturate(0);
-  color: #00C;
-
-  &:hover {
-    filter: saturate(1);
-  }
+  color: #FFF;
 }
 
 .remove-category {
-  outline: solid rgba(228, 0, 0, .4) 1px;
+  outline: solid rgba(255, 255, 255, 0.4) 1px;
   outline-offset: -1px;
-  filter: saturate(0);
-  color: #C00;
-
-  &:hover {
-    filter: saturate(1);
-  }
+  color: #FFF;
 }
 </style>

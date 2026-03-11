@@ -57,6 +57,7 @@ dl {
 dd {
   margin-inline-start: 0;
   padding-top: 2px;
+  font-size: 14px;
 }
 .rating {
   position: relative;
@@ -71,10 +72,10 @@ dd {
 
 .color {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: 15px;
+  height: 15px;
   background-color: var(--color);
-  border: solid rgba(0, 0, 0, .75) 1px;
+  border: solid #000 1px;
   border-radius: 50%;
 }
 
