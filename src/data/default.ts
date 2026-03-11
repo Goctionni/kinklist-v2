@@ -3,12 +3,13 @@ import { InKinkCategory } from '../types/kinks';
 import { Rating } from '../types/ratings';
 
 export const getDefaultRatings = (): Rating[] => [
-    { name: 'Not Entered', color: '#FFF' },
-    { name: 'Favorite', color: '#6DB5FE' },
-    { name: 'Like', color: '#23FD22' },
-    { name: 'Okay', color: '#FDFD6B' },
-    { name: 'Maybe', color: '#DB6C00' },
-    { name: 'No', color: '#920000' },
+    { name: 'Not Entered', color: '#FFFFFF' },
+    { name: 'Favorite',    color: '#6DB5FE' },
+    { name: 'Like',        color: '#23FD22' },
+    { name: 'Curious',     color: '#FDFD6B' },
+    { name: 'No',          color: '#920000' },
+    { name: 'Soft Limit',  color: '#DB6C00' },
+    { name: 'Hard Limit',  color: '#3A0000' },
 ];
 
 const createKinkCategory = (name: string, subcategories: string[], kinks: string[], defaultRating: string): InKinkCategory => ({
