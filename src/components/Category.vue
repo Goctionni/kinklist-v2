@@ -26,57 +26,57 @@
   </section>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import { InKink, InKinkCategory } from '@/types/kinks'
 import { Rating } from '@/types/ratings';
-import { Vue, Component, Prop } from 'vue-property-decorator'
 import { showDialog } from './Dialogs/dialog';
 import EditCategoryDialog from './Dialogs/EditCategoryDialog.vue';
 import Kink from './Kink.vue';
 
-@Component({
-  components: {
-    Kink,
-  },
-})
-export default class Category extends Vue {
-    @Prop() category!: InKinkCategory;
-    @Prop() ratings!: Rating[];
+const props = defineProps<{
+  category: InKinkCategory;
+  ratings: Rating[];
+}>();
 
-    async editCategory(): Promise<void> {
-      type CategoryModalResult = false | Pick<InKinkCategory, "name" | "subcategories">;
-      const result: CategoryModalResult = await showDialog(EditCategoryDialog, {
-        category: this.category,
-      });
-      if (!result) return;
+const emit = defineEmits<{
+  (e: 'removeCategory'): void;
+  (e: 'addKink'): void;
+  (e: 'removeKink', kink: InKink): void;
+}>();
 
-      this.category.name = result.name;
-      type Ratings = Record<string, string>;
-      this.category.subcategories = result.subcategories;
-      this.category.kinks = this.category.kinks.map((kink): InKink => {
+async function editCategory() {
+  type CategoryModalResult = false | Pick<InKinkCategory, 'name' | 'subcategories'>;
+  const result: CategoryModalResult = await showDialog(EditCategoryDialog, {
+    category: props.category,
+  });
+  if (!result) return;
+
+  props.category.name = result.name;
+  type Ratings = Record<string, string>;
+  props.category.subcategories = result.subcategories;
+  props.category.kinks = props.category.kinks.map((kink): InKink => {
+    return {
+      ...kink,
+      ratings: result.subcategories.reduce((ratings, subcategory): Ratings => {
         return {
-          ...kink,
-          ratings: result.subcategories.reduce((ratings, subcategory): Ratings => {
-            return {
-              ...ratings,
-              [subcategory]: kink.ratings[subcategory] || this.ratings[0].name
-            };
-          }, {}),
-        }
-      });
+          ...ratings,
+          [subcategory]: kink.ratings[subcategory] || props.ratings[0].name
+        };
+      }, {}),
     }
+  });
+}
 
-    removeCategory(): void {
-      this.$emit('removeCategory');
-    }
+function removeCategory() {
+  emit('removeCategory');
+}
 
-    addKink(): void {
-      this.$emit('addKink');
-    }
+function addKink() {
+  emit('addKink');
+}
 
-    removeKink(kink: InKink): void {
-      this.$emit('removeKink', kink);
-    }
+function removeKink(kink: InKink) {
+  emit('removeKink', kink);
 }
 </script>
 

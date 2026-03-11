@@ -1,25 +1,25 @@
 <template>
   <Dialog
     titleText="Kinklist created"
-    @close="close()"
+    @close="emit('close')"
   >
     <div class="upload-dialog-content">
       <h3>Imgur link</h3>
       <div class="row">
         <input ref="imgurUrlRef" readonly :value="uploadUrl" />
-        <button class="clipboard hide-text" title="Copy to clipboard" @click="copyUploadUrlToClipboard('imgurUrlRef', uploadUrl)">Copy to clipboard</button>
+        <button class="clipboard hide-text" title="Copy to clipboard" @click="copyToClipboard(imgurUrlRef, uploadUrl)">Copy to clipboard</button>
         <a :href="uploadUrl" target="_blank" class="hide-text">Goto Imgur</a>
       </div>
       <h3>Kinklist link</h3>
       <div class="row">
         <input ref="viewUrlRef" readonly :value="viewUrl" />
-        <button class="clipboard hide-text" title="Copy to clipboard" @click="copyUploadUrlToClipboard('viewUrlRef', viewUrl)">Copy to clipboard</button>
+        <button class="clipboard hide-text" title="Copy to clipboard" @click="copyToClipboard(viewUrlRef, viewUrl)">Copy to clipboard</button>
       </div>
       <template v-if="hasEncodedData">
         <h3>BBCode</h3>
         <div class="row">
           <textarea ref="bbcodeRef" v-text="bbcode" readonly></textarea>
-          <button class="clipboard hide-text" title="Copy to clipboard" @click="copyUploadUrlToClipboard('bbcodeRef', bbcode)">Copy to clipboard</button>
+          <button class="clipboard hide-text" title="Copy to clipboard" @click="copyToClipboard(bbcodeRef, bbcode)">Copy to clipboard</button>
         </div>
       </template>
     </div>
@@ -29,50 +29,42 @@
   </Dialog>
 </template>
 
-<script lang="ts">
-import { Component, Emit, Prop, Vue } from "vue-property-decorator";
-
+<script setup lang="ts">
+import { ref, computed } from 'vue';
 import Dialog from "./Dialog.vue";
 
-@Component({
-  components: {
-    Dialog,
-  },
-})
-export default class UploadResultDialog extends Vue {
-  @Prop() uploadId!: string;
-  @Prop() hasEncodedData!: boolean;
-  toast = '';
-  toastTimeout = 0;
+const props = defineProps<{
+  uploadId: string;
+  hasEncodedData: boolean;
+}>();
 
-  public get uploadUrl(): string {
-    return this.uploadId ? `https://i.imgur.com/${this.uploadId}.png` : '';
+const emit = defineEmits<{
+  (e: 'close'): void;
+}>();
+
+const toast = ref('');
+let toastTimeout: ReturnType<typeof window.setTimeout> | undefined;
+
+const imgurUrlRef = ref<HTMLInputElement | null>(null);
+const viewUrlRef = ref<HTMLInputElement | null>(null);
+const bbcodeRef = ref<HTMLTextAreaElement | null>(null);
+
+const uploadUrl = computed(() => props.uploadId ? `https://i.imgur.com/${props.uploadId}.png` : '');
+const viewUrl = computed(() => props.uploadId ? `${location.protocol}//${location.host}${location.pathname}#${props.uploadId}` : '');
+const bbcode = computed(() => `[Kinklist](${uploadUrl.value}) (To view included notes: [Kinklist Details](${viewUrl.value}))`);
+
+function copyToClipboard(refEl: HTMLInputElement | HTMLTextAreaElement | null, url: string) {
+  refEl?.select();
+  if (navigator?.clipboard) {
+    navigator.clipboard.writeText(url);
+  } else {
+    document.execCommand('copy');
   }
-
-  public get viewUrl(): string {
-    return this.uploadId ? `${location.protocol}//${location.host}${location.pathname}#${this.uploadId}` : '';
-  }
-
-  public get bbcode(): string {
-    return `[Kinklist](${this.uploadUrl}) (To view included notes: [Kinklist Details](${this.viewUrl}))`;
-  }
-
-  public copyUploadUrlToClipboard(ref: string, url: string): void {
-    (this.$refs?.[ref] as HTMLInputElement)?.select();
-    if (navigator?.clipboard) {
-      navigator.clipboard.writeText(url);
-    } else {
-      document.execCommand('copy');
-    }
-    this.toast = 'URL copied to clipboard';
-    clearTimeout(this.toastTimeout);
-    this.toastTimeout = setTimeout(() => {
-      this.toast = '';
-    }, 500);
-  }
-
-  @Emit()
-  close(): void { /* Event emitted */ }
+  toast.value = 'URL copied to clipboard';
+  clearTimeout(toastTimeout);
+  toastTimeout = window.setTimeout(() => {
+    toast.value = '';
+  }, 500);
 }
 </script>
 
@@ -204,7 +196,7 @@ export default class UploadResultDialog extends Vue {
 .slide-enter-active, .slide-leave-active {
   transition: all .3s;
 }
-.slide-enter {
+.slide-enter-from {
   opacity: 0;
   margin-bottom: 30px;
 }

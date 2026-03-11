@@ -4,7 +4,7 @@
     <div class="dialog">
       <div class="dialog-title">
         <h2>{{ titleText }}</h2>
-        <button v-if="closeable" class="dialog-close hide-text" @click="$emit('close')">Close dialog</button>
+        <button v-if="closeable" class="dialog-close hide-text" @click="emit('close')">Close dialog</button>
       </div>
       <div class="dialog-body">
         <slot />
@@ -14,7 +14,7 @@
           v-for="button in dialogButtons"
           :key="button.text"
           :class="button.class"
-          @click="$emit(button.text.toLowerCase())"
+          @click="handleButtonClick(button.text.toLowerCase())"
         >
           {{ button.text }}
         </button>
@@ -23,30 +23,41 @@
   </div>
 </template>
 
-<script lang="ts">
-import { Component, Prop, Vue } from "vue-property-decorator";
+<script setup lang="ts">
+import { computed } from 'vue';
 
 interface DialogButton {
   text: string;
   class: string;
 }
 
-@Component
-export default class Dialog extends Vue {
-  @Prop({ default: true }) hasBackdrop!: boolean;
-  @Prop({ default: true }) closeable!: boolean;
-  @Prop({ required: true }) titleText!: string;
-  @Prop({ required: false }) buttons!: string[];
+const props = withDefaults(defineProps<{
+  hasBackdrop?: boolean;
+  closeable?: boolean;
+  titleText: string;
+  buttons?: string[];
+}>(), {
+  hasBackdrop: true,
+  closeable: true,
+});
 
-  get dialogButtons(): DialogButton[] {
-    return this.buttons ? this.buttons.map((text): DialogButton => {
-      if (text[0] === '!') {
-        return { text: text.slice(1), class: 'dialog-button dialog-button--primary' };
-      } else {
-        return {  text, class: 'dialog-button' };
-      }
-    }) : [];
-  }
+const emit = defineEmits<{
+  (e: 'close'): void;
+}>();
+
+const dialogButtons = computed<DialogButton[]>(() => {
+  return props.buttons ? props.buttons.map((text): DialogButton => {
+    if (text[0] === '!') {
+      return { text: text.slice(1), class: 'dialog-button dialog-button--primary' };
+    } else {
+      return { text, class: 'dialog-button' };
+    }
+  }) : [];
+});
+
+function handleButtonClick(eventName: string) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (emit as (e: string, ...args: any[]) => void)(eventName);
 }
 </script>
 
@@ -123,3 +134,4 @@ export default class Dialog extends Vue {
   }
 }
 </style>
+

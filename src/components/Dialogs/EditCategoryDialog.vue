@@ -7,7 +7,7 @@
       <div class="edit-category-body">
         <div class="category-name">
           <label for="NameInput">Category name:</label>
-          <input id="NameInput" type="text" ref="input" v-model="categoryName">
+          <input id="NameInput" type="text" ref="inputRef" v-model="categoryName">
         </div>
 
         <div class="subcategories-head">
@@ -33,61 +33,57 @@
   </Dialog>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { ref, computed, watch, onMounted } from 'vue';
 import { InKinkCategory } from "@/types/kinks";
-import { Component, Prop, Vue, Watch } from "vue-property-decorator";
-
 import Dialog from "./Dialog.vue";
 
-@Component({
-  components: {
-    Dialog,
-  },
-})
-export default class EditCategoryDialog extends Vue {
-  @Prop() category!: InKinkCategory;
+const props = defineProps<{
+  category?: InKinkCategory;
+}>();
 
-  categoryName = '';
-  subcategories = ['General'];
+const emit = defineEmits<{
+  (e: 'close', value: false | Pick<InKinkCategory, 'name' | 'subcategories'>): void;
+}>();
 
-  get title(): string {
-    return this.category ? 'Edit category' : 'New category';
+const categoryName = ref('');
+const subcategories = ref<string[]>(['General']);
+const inputRef = ref<HTMLInputElement | null>(null);
+
+const title = computed(() => props.category ? 'Edit category' : 'New category');
+
+watch(() => props.category, (cat) => {
+  if (!cat) {
+    categoryName.value = '';
+    subcategories.value = ['General'];
+  } else {
+    categoryName.value = cat.name;
+    subcategories.value = cat.subcategories.slice();
   }
+}, { immediate: true });
 
-  @Watch('category', { immediate: true })
-  updateModel(): void {
-    if (!this.category) {
-      this.categoryName = '';
-      this.subcategories = ['General'];
-    } else {
-      this.categoryName = this.category.name;
-      this.subcategories = this.category.subcategories.slice();
-    }
-  }
-
-  addSubcategory(): void {
-    this.subcategories.push('');
-  }
-
-  removeSubcategory(index: number): void {
-    this.subcategories.splice(index, 1);
-  }
-
-  close(): void {
-    this.$emit('close', false);
-  }
-
-  ok(): void {
-    this.$emit('close', {
-      name: this.categoryName,
-      subcategories: this.subcategories,
-    });
-  }
-
-  mounted(): void {
-    (this.$refs.input as HTMLTextAreaElement)?.focus();
-  }
+function addSubcategory() {
+  subcategories.value.push('');
 }
+
+function removeSubcategory(index: number) {
+  subcategories.value.splice(index, 1);
+}
+
+function close() {
+  emit('close', false);
+}
+
+function ok() {
+  emit('close', {
+    name: categoryName.value,
+    subcategories: subcategories.value,
+  });
+}
+
+onMounted(() => {
+  inputRef.value?.focus();
+});
 </script>
 
 <style lang="scss" scoped>

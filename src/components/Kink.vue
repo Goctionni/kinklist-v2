@@ -51,46 +51,48 @@
   </section>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import { InKink, InKinkCategory } from "@/types/kinks";
 import { Rating } from "@/types/ratings";
-import { Vue, Component, Prop } from "vue-property-decorator";
 import { showDialog } from "./Dialogs/dialog";
 import CommentDialog from "./Dialogs/CommentDialog.vue";
 import PromptDialog from "./Dialogs/PromptDialog.vue";
 
-@Component
-export default class Kink extends Vue {
-  @Prop() kink!: InKink;
-  @Prop() category!: InKinkCategory;
-  @Prop() ratings!: Rating[];
+const props = defineProps<{
+  kink: InKink;
+  category: InKinkCategory;
+  ratings: Rating[];
+}>();
 
-  async edit(): Promise<void> {
-    const result: false | string = await showDialog(PromptDialog, {
-      title: 'Edit kink',
-      inputLabel: 'Kink name:',
-      value: this.kink.name,
-    });
-    if (result !== false) {
-      if (!result) this.remove();
-      else this.kink.name = result;
-    }
-  }
+const emit = defineEmits<{
+  (e: 'remove'): void;
+}>();
 
-  remove(): void {
-    this.$emit("remove");
+async function edit() {
+  const result: false | string = await showDialog(PromptDialog, {
+    title: 'Edit kink',
+    inputLabel: 'Kink name:',
+    value: props.kink.name,
+  });
+  if (result !== false) {
+    if (!result) remove();
+    else props.kink.name = result;
   }
+}
 
-  async addComment(): Promise<void> {
-    await showDialog(CommentDialog, { category: this.category, kink: this.kink });
-    if (!this.kink.comment?.trim()) {
-      this.removeComment();
-    }
-  }
+function remove() {
+  emit('remove');
+}
 
-  removeComment(): void {
-    this.$set(this.kink, "comment", undefined);
+async function addComment() {
+  await showDialog(CommentDialog, { category: props.category, kink: props.kink });
+  if (!props.kink.comment?.trim()) {
+    removeComment();
   }
+}
+
+function removeComment() {
+  props.kink.comment = undefined;
 }
 </script>
 

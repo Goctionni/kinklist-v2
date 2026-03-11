@@ -17,21 +17,23 @@
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import { Rating } from "@/types/ratings";
-import { Component, Prop, Vue } from "vue-property-decorator";
 import { showDialog } from "./Dialogs/dialog";
 import LegendDialog from './Dialogs/LegendDialog.vue';
 
-@Component
-export default class Legend extends Vue {
-  @Prop() ratings!: Rating[];
+const props = defineProps<{
+  ratings: Rating[];
+}>();
 
-  async editRatings(): Promise<void> {
-    const newRatings: false | Rating[] = await showDialog(LegendDialog, { ratings: this.ratings });
-    if (newRatings) {
-      this.$emit('updateRatings', newRatings);
-    }
+const emit = defineEmits<{
+  (e: 'updateRatings', ratings: Rating[]): void;
+}>();
+
+async function editRatings() {
+  const newRatings: false | Rating[] = await showDialog(LegendDialog, { ratings: props.ratings });
+  if (newRatings) {
+    emit('updateRatings', newRatings);
   }
 }
 </script>
