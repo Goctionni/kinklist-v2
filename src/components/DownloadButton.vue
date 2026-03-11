@@ -16,7 +16,7 @@ function emitClick() {
 
 <style lang="scss" scoped>
 button {
-  background-color: #246;
+  background-color: #4980ae;
   color: #FFF;
   font-weight: bold;
   font-size: 18px;
@@ -29,6 +29,11 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: all 0.3s ease-in-out;
+
+  &:hover {
+    opacity: 0.85;
+  }
 }
 .btn-text {
   position: absolute;

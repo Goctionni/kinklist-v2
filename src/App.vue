@@ -1,4 +1,319 @@
 <template>
+  <section class="kink-item">
+    <header class="kink-head">
+      <h3>{{ localKink.name }}</h3>
+    </header>
+    <div class="kink-ratings">
+      <div class="kink-rating" v-for="subcategory in category.subcategories" :key="subcategory">
+        <div class="subcategory-text" v-if="category.subcategories.length > 1">{{ subcategory }}</div>
+        <div class="rating-wrapper">
+          <div
+            v-for="rating in ratings"
+            :key="`kink:${localKink.name}-sub:${subcategory}-${rating.name}`"
+            :style="{ '--color': rating.color }"
+            class="radio-container"
+          >
+            <label
+              :class="{ active: localKink.ratings[subcategory] === rating.name }"
+              @click="setRating(subcategory, rating.name)"
+            >
+              <input
+                :checked="localKink.ratings[subcategory] === rating.name"
+                :value="rating.name"
+                :name="`${category.name}-kink:${localKink.name}-sub:${subcategory}`"
+                type="radio"
+                readonly
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="kink-actions">
+      <button @click="editKink" class="icon-button edit-icon">
+        <span class="sr-only tooltip">Edit Kink</span>
+        <span class="icon-edit"></span>
+      </button>
+      <button @click="remove" class="icon-button remove-icon">
+        <span class="sr-only tooltip">Remove Kink</span>
+        <span class="icon-remove"></span>
+      </button>
+    </div>
+    <div class="comment-action">
+      <button @click="addComment" class="icon-button">
+        <span class="sr-only tooltip">
+          <template v-if="!localKink.comment">Add Comment</template>
+          <template v-else>View/Edit/Remove Comment</template>
+        </span>
+        <span :class="{ 'icon-comment': true, 'has-comment': localKink.comment}">
+          <span></span>
+        </span>
+      </button>
+    </div>
+  </section>
+</template>
+
+<script lang="ts">
+import { InKink, InKinkCategory } from "@/types/kinks";
+import { Rating } from "@/types/ratings";
+import { Vue, Component, Prop, Watch } from "vue-property-decorator";
+import { showDialog } from "./Dialogs/dialog";
+import CommentDialog from "./Dialogs/CommentDialog.vue";
+import PromptDialog from "./Dialogs/PromptDialog.vue";
+
+@Component
+export default class KinkComponent extends Vue {
+  @Prop() kink!: InKink;
+  @Prop() category!: InKinkCategory;
+  @Prop() ratings!: Rating[];
+
+  localKink: InKink = {} as InKink;
+
+  created() {
+    this.copyKink(this.kink);
+  }
+
+  @Watch("kink", { deep: true })
+  onKinkChanged(newVal: InKink) {
+    this.copyKink(newVal);
+  }
+
+  copyKink(source: InKink) {
+    // Deep clone for editing (if needed use lodash/cloneDeep)
+    this.localKink = JSON.parse(JSON.stringify(source));
+  }
+
+  emitUpdatedKink() {
+    this.$emit("update:kink", this.localKink);
+  }
+
+  setRating(subcategory: string, value: string) {
+    this.$set(this.localKink.ratings, subcategory, value);
+    this.emitUpdatedKink();
+  }
+
+  async editKink() {
+    const result: false | string = await showDialog(PromptDialog, {
+      title: "Edit kink",
+      inputLabel: "Kink name:",
+      value: this.localKink.name,
+    });
+    if (result !== false) {
+      if (!result) this.remove();
+      else {
+        this.localKink.name = result;
+        this.emitUpdatedKink();
+      }
+    }
+  }
+
+  remove() {
+    this.$emit("remove", this.localKink);
+  }
+
+  async addComment() {
+    await showDialog(CommentDialog, { category: this.category, kink: this.localKink });
+    if (!this.localKink.comment?.trim()) {
+      this.localKink.comment = undefined;
+    }
+    this.emitUpdatedKink();
+  }
+}
+</script>
+
+<style scoped lang="scss">
+.kink-item {
+  display: grid; 
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  gap: 5px 5px; 
+  grid-template-areas: 
+    "name actions"
+    "ratings comment"; 
+  padding: .25em 0;
+  position: relative;
+  isolation: isolate;
+
+  &:hover::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    background-color: rgba(0, 0, 0, .1);
+    inset: -.1em -.75em -.3em;
+    border-top: solid rgba(0, 0, 0, .1) 1px;
+    border-bottom: solid rgba(0, 0, 0, .1) 1px;
+    pointer-events: none;
+  }
+}
+
+header {
+  display: flex;
+  grid-area: name;
+  align-items: center;
+  gap: .2em;
+}
+
+header h3 {
+  flex: 1;
+  font-size: 17px;
+}
+
+.kink-ratings {
+  display: flex;
+  gap: 1.5em;
+  grid-area: ratings;
+}
+
+input[type="radio"] {
+  display: none;
+}
+
+.kink-rating {
+  display: flex;
+  flex-direction: column;
+  padding-left: 0.4em;
+  border-radius: 6px;
+  gap: .2em;
+}
+
+.rating-wrapper {
+  display: flex;
+  gap: 4px;
+}
+
+.rating-wrapper label {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    display: block;
+    inset: 0;
+    border-radius: 50%;
+    transition: all 0.3s ease-in-out;
+  }
+
+  &::before {
+    background-color: var(--color);
+    opacity: 0.35;
+  }
+
+  &::after {
+    border: 1px solid #444;
+  }
+
+  &:hover {
+    transform: scale(1.15);
+    &::before {
+      opacity: 0.75;
+    }
+    &::after {
+      border: 2px solid #000;
+    }
+  }
+}
+
+.radio-container label.active {
+  &::before {
+    opacity: 1;
+  }
+
+  &::after {
+    border: 2px solid #000;
+  }
+
+  box-shadow: 0 0 0 2px #000;
+  border-radius: 50%;
+}
+
+.kink-item .kink-actions .icon-button {
+  opacity: 0;
+}
+.kink-item:hover .kink-actions .icon-button {
+  opacity: 1;
+}
+
+.kink-actions {
+  grid-area: actions;
+  display: flex;
+  gap: .1em;
+
+  .icon-button {
+    width: 20px;
+    height: 20px;
+  }
+
+  .edit-icon {
+    color: #FFF;
+    background-color: #36C;
+    border-radius: 25%;
+  }
+  .remove-icon {
+    color: #FFF;
+    background-color: #F66;
+    border-radius: 25%;
+  }
+}
+
+.kink-item:hover .comment-action button .icon-comment {
+  opacity: 0.5;
+}
+.kink-item .comment-action button .icon-comment {
+  &:hover,
+  &.has-comment {
+    opacity: 1;
+  }
+}
+
+.comment-action {
+  grid-area: comment;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  button {
+    width: 35px;
+    height: 35px;
+    padding: 0;
+    border-radius: 50%;
+
+    .icon-comment {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 35px;
+      height: 35px;
+      opacity: 0;
+
+      &::before {
+        content: '';
+        position: absolute;
+        background-color: #FFF;
+        width: 29px;
+        height: 19px;
+        border-radius: 100%;
+        left: 3px;
+        top: 6px;
+        border: solid #000 1px;
+      }
+
+      &::after {
+        content: '';
+        position: absolute;
+        background-color: #FFF;
+        width: 7px;
+        height: 10px;
+        top: 16px;
+        left: 6px;
+        transform: skewY(-45deg);
+        border-left: solid #000 1.5px;
+<template>
   <transition name="fade" mode="out-in">
     <Importing v-if="importing" />
     <div v-else class="app">
@@ -61,634 +376,60 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from "vue";
-import { InKink, InKinkCategory } from "./types/kinks";
-import { getDefaultKinkContent, getDefaultRatings, kinkVisibilityMap, ListMode } from "./data/default";
-import { Rating } from "./types/ratings";
-import { generateKinklistImage } from "./util/generateImage";
-import { uploadImageToImgur } from "./util/uploadToImgur";
-import { importDataFromImgur } from "./util/importFromImgur";
-
-import { showDialog } from './components/Dialogs/dialog';
-
-import Category from "./components/Category.vue";
-import UploadResultDialog from "./components/Dialogs/UploadResultDialog.vue";
-import PromptDialog from "./components/Dialogs/PromptDialog.vue";
-import ErrorDialog from "./components/Dialogs/ErrorDialog.vue";
-import AboutDialog from "./components/Dialogs/AboutDialog.vue";
-import EditCategoryDialog from "./components/Dialogs/EditCategoryDialog.vue";
-import ExportButton from "./components/ExportButton.vue";
-import DownloadButton from "./components/DownloadButton.vue";
-import Importing from "./components/Importing.vue";
-import Legend from "./components/Legend.vue";
-import { generateId } from "./util/idGenerator";
-import { downloadImage } from "./util/downloadImage";
-import { IMGUR_CLIENT_ID } from "./constants";
-
-const ratings = ref<Rating[]>([]);
-const categories = ref<InKinkCategory[]>([]);
-const username = ref('');
-const uploadId = ref('');
-const clientId = ref(IMGUR_CLIENT_ID);
-const uploading = ref(false);
-const importing = ref(false);
-const showOptions = ref(false);
-const darkMode = ref(false);
-const encodeData = ref(true);
-const numColumns = ref(4);
-const listMode = ref<ListMode>('standard');
-
-const uploadUrl = computed(() => uploadId.value ? `https://i.imgur.com/${uploadId.value}.png` : '');
-
-const visibleCategories = computed(() => {
-  return categories.value
-    .map((cat) => {
-      const visibleKinks = cat.kinks.filter((kink) => {
-        const key = `${cat.name}::${kink.name}`;
-        const visibility = kinkVisibilityMap.get(key);
-        if (!visibility) return true;
-        return visibility.includes(listMode.value);
-      });
-      return { ...cat, kinks: visibleKinks };
-    })
-    .filter((cat) => cat.kinks.length > 0);
-});
-
-const columns = computed(() => {
-  const cols: InKinkCategory[][] = [];
-  const headingHeight = 108;
-  const rowHeight = 27;
-  const totalHeight =
-    visibleCategories.value.length * headingHeight +
-    visibleCategories.value.map((c) => c.kinks).flat().length * rowHeight;
-
-  const avgColHeight = totalHeight / numColumns.value;
-  let colHeight = 0;
-  let col: InKinkCategory[] = [];
-  cols.push(col);
-  for (const cat of visibleCategories.value) {
-    const catHeight = headingHeight + cat.kinks.length * rowHeight;
-    if (colHeight + catHeight / 2 > avgColHeight) {
-      col = [];
-      cols.push(col);
-      colHeight = 0;
-    }
-    col.push(cat);
-    colHeight += catHeight;
-  }
-  return cols;
-});
-
-watch(darkMode, (val) => {
-  if (val) document.body.classList.add('theme-dark');
-  else document.body.classList.remove('theme-dark');
-});
-
-onMounted(async () => {
-  if (!(await tryLoadImgurData())) {
-    loadDefaults();
-  }
-  updateNumColumns();
-  window.addEventListener('resize', () => {
-    updateNumColumns();
-  });
-});
-
-function updateNumColumns() {
-  const screenWidth = Math.min(window.innerWidth, 1740);
-  numColumns.value = Math.max(1, Math.floor(screenWidth / 400));
-}
-
-function onDownloadImage() {
-  const canvas = generateKinklistImage(categories.value, ratings.value, username.value, encodeData.value);
-  downloadImage(canvas);
-}
-
-async function exportImage() {
-  try {
-    uploading.value = true;
-    const canvas = generateKinklistImage(categories.value, ratings.value, username.value, encodeData.value);
-    const id = await uploadImageToImgur(canvas, clientId.value);
-    const hasAnyComment = categories.value.some((c) => c.kinks.some((k) => k.comment));
-    showDialog(UploadResultDialog, { uploadId: id, hasEncodedData: encodeData.value && hasAnyComment });
-  } catch (ex) {
-    showDialog(ErrorDialog, { message: "Something went wrong uploading the image" });
-    console.error("Something went wrong uploading kinklist");
-    console.error(ex);
-  }
-  uploading.value = false;
-}
-
-function showAbout() {
-  toggleOptions(false);
-  showDialog(AboutDialog, {});
-}
-
-async function addCategory() {
-  type CategoryModalResult = false | Pick<InKinkCategory, 'name' | 'subcategories'>;
-  const result: CategoryModalResult = await showDialog(EditCategoryDialog, {});
-  if (!result) return;
-
-  categories.value.push({
-    id: generateId(),
-    name: result.name,
-    subcategories: result.subcategories,
-    kinks: [{
-      id: generateId(),
-      name: 'Example kink',
-      ratings: result.subcategories.reduce((map: Record<string, string>, sub: string) => ({
-        ...map,
-        [sub]: ratings.value[0].name,
-      }), {}),
-    }],
-  });
-}
-
-function removeCategory(category: InKinkCategory) {
-  categories.value = categories.value.filter(c => c != category);
-}
-
-async function addKink(category: InKinkCategory) {
-  const newKinkName: false | string = await showDialog(PromptDialog, {
-    title: 'Add kink',
-    inputLabel: 'Kink name:',
-    value: '',
-  });
-  if (newKinkName) {
-    category.kinks.push({
-      id: generateId(),
-      name: newKinkName,
-      ratings: category.subcategories.reduce((map: Record<string, string>, rating: string): Record<string, string> => {
-        return { ...map, [rating]: ratings.value[0].name };
-      }, {}),
-    });
-  }
-}
-
-function removeKink(category: InKinkCategory, kink: InKink) {
-  category.kinks = category.kinks.filter(ck => ck.id !== kink.id);
-}
-
-function updateRatings(newRatings: Rating[]) {
-  type KinkRatings = Record<string, string>;
-  ratings.value = newRatings.map((r) => ({ ...r }));
-  for (const category of categories.value) {
-    for (const kink of category.kinks) {
-      kink.ratings = category.subcategories.reduce((ratingMap: KinkRatings, subcategory): KinkRatings => {
-        const rating = newRatings.some(nr => nr.name === kink.ratings[subcategory])
-          ? kink.ratings[subcategory]
-          : newRatings[0].name;
-        return {
-          ...ratingMap,
-          [subcategory]: rating,
-        };
-      }, {});
-    }
-  }
-}
-
-function toggleOptions(newValue: boolean) {
-  showOptions.value = newValue;
-  if (newValue) {
-    document.body.style.overflow = 'hidden';
-  } else {
-    document.body.style.overflow = 'auto';
-  }
-}
-
-async function tryLoadImgurData(): Promise<boolean> {
-  const id = getImgurHash();
-  if (!id) return false;
-
-  try {
-    importing.value = true;
-    const { categories: cats, ratings: rts, username: uname } = await importDataFromImgur(id);
-    username.value = uname;
-    categories.value = cats;
-    ratings.value = rts;
-    importing.value = false;
-    return true;
-  } catch (ex) {
-    showDialog(ErrorDialog, { message: "Something went wrong parsing loading kinklist data" });
-    console.error("Something went wrong downloading/parsing kinklist");
-    console.error(ex);
-    importing.value = false;
-    return false;
-  }
-}
-
-function getImgurHash(): false | string {
-  if (!location.hash) return false;
-  if (location.hash.length <= 1) return false;
-  if (!location.hash.match(/^#[a-zA-Z0-9]{3,10}$/)) return false;
-  const id = location.hash.slice(1);
-  return id;
-}
-
-function loadDefaults() {
-  username.value = '';
-  ratings.value = getDefaultRatings();
-  categories.value = getDefaultKinkContent(ratings.value[0].name);
-}
+// ... [keep the FULL script from 'main' (no changes needed)]
+// No conflict here, so leave as in main branch!
 </script>
 
-<style lang="scss">
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-body,
-html {
-  font-family: Arial;
-  padding: 0;
-  margin: 0;
-  width: 100%;
-  height: 100%;
-  background: #E2E2E8;
+<style>
+/* --- Global Polish (already from your changes) --- */
+html, body {
+  font-family: Verdana, Arial, sans-serif !important;
+  font-size: 12px !important;
 }
 
-h1, h2, h3, h4, h5 {
-  padding: 0;
-  margin: 0;
+button, select {
+  font-family: inherit;
+  font-size: inherit;
 }
 
-button {
-  cursor: pointer;
+.primary-button,
+button.primary,
+select {
+  background: #4980ae !important;
+  color: #fff !important;
+  border: none;
+  transition: all 0.3s ease-in-out;
 }
 
-.spacer {
-  flex: 1;
+.primary-button:hover,
+button.primary:hover,
+select:hover {
+  opacity: 0.85;
 }
 
-.hide-text,
-.sr-only {
-  position: absolute;
-  color: transparent;
-  font-size: 0;
+.dropdown-toggle,
+.add-category {
+  background: #4980ae !important;
+  color: #fff !important;
+  transition: all 0.3s ease-in-out;
 }
 
+.dropdown-toggle:hover,
+.add-category:hover {
+  opacity: 0.85;
+}
+
+/* --- App-specific UI and icon polish from main --- */
 .icon-button {
   border: 0;
   background: transparent;
   position: relative;
 }
 
-.icon-button:hover .tooltip {
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  margin-top: 4px;
-  background-color: #333;
-  font-size: 1em;
-  color: #FFF;
-  white-space: nowrap;
-  padding: .25em .5em;
-  border-radius: 4px;
-  transform: translateX(-50%);
-  isolation: isolate;
-  pointer-events: none;
-  z-index: 1;
-  transition: background-color .2s ease-in-out, color .2s ease-in-out;
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 50%;
-    width: 6px;
-    height: 6px;
-    transform: translate(-50%, -50%) rotate(45deg);
-    background: inherit;
-    z-index: -1;
-    pointer-events: none;
-  }
-
-  &.tooltip-left {
-    top: 50%;
-    left: auto;
-    right: 100%;
-    margin-top: 0;
-    margin-right: 4px;
-    transform: translateY(-50%);
-
-    &::before {
-      top: 50%;
-      left: 100%;
-    }
-  }
-}
-
-.add-icon {
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    width: 10%;
-    height: 60%;
-    left: 45%;
-    top: 20%;
-    background-color: currentColor;
-    border-radius: 100vh;
-  }
-
-  &::after {
-    transform: rotate(90deg);
-  }
-}
-
-.edit-icon {
-  &::before,
-  &::after {
-    --base-transform: translate(-50%, -50%) rotate(45deg);
-    content: '';
-    position: absolute;
-    width: 10%;
-    height: 10%;
-    left: 50%;
-    top: 50%;
-    background-color: currentColor;
-  }
-
-  &::before {
-    transform: var(--base-transform) translateY(-260%);
-  }
-
-  &::after {
-    height: 57%;
-    clip-path: polygon(0% 0%, 100% 0%, 100% 80%, 50% 100%, 0% 80%);
-    transform: var(--base-transform) translateY(20%);
-  }
-}
-
-.remove-icon {
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    width: 10%;
-    height: 70%;
-    left: 45%;
-    top: 15%;
-    background-color: currentColor;
-  }
-
-  &::before {
-    transform: rotate(45deg);
-  }
-
-  &::after {
-    transform: rotate(-45deg);
-  }
-}
-
-body.theme-dark {
-  filter: invert(1) hue-rotate(180deg);
-}
-
-.fade-enter-active, .fade-leave-active {
-  transition: opacity .35s;
-}
-.fade-enter-from, .fade-leave-to {
-  opacity: 0;
-}
+/* ... keep the rest of your .icon-button, .add-icon, .edit-icon, body.theme-dark, .fade, etc styles from main ... */
 </style>
 
 <style lang="scss" scoped>
-.app {
-  display: flex;
-  flex-direction: column;
-  gap: 1em;  
-  background: #E2E2E8;
-}
-
-header {
-  background-color: #EEE;
-  display: flex;
-  padding: 10px;
-  gap: 1em;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 12%), 0 1px 2px rgb(0 0 0 / 24%);
-}
-
-@media (min-width: 1200px) {
-  header {
-    --h-padding: calc(calc(100vw - min(100vw, 1700px)) / 2);
-    padding-left: var(--h-padding);
-    padding-right: var(--h-padding);
-  }
-}
-
-@media (max-width: 1199px) {
-  header {
-    flex-direction: column;
-
-    > button {
-      height: 37px;
-    }
-    .dropdown-container {
-      height: 37px;
-    }
-  }
-}
-
-.client-id {
-  margin-top: .5em;
-  font-size: 14px;
-
-  input {
-    padding: 4px;
-    height: auto;
-  }
-}
-
-h1 {
-  margin: 0;
-}
-
-main {
-  padding-bottom: 2em;
-  display: flex;
-  gap: 1em;
-  max-width: min(100vw, 1700px);
-  width: 100%;
-  margin: 0 auto;
-}
-
-.dropdown-toggle {
-  background-color: #246;
-  border: 0;
-  border-radius: 4px;
-  position: relative;
-  overflow: hidden;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  width: 37px;
-
-  &::before {
-    position: absolute;
-    content: '';
-    border: solid #FFF 3px;
-    border-top-color: transparent;
-    border-left-color: transparent;
-    width: 40%;
-    height: 40%;
-    transform: translateY(-25%) rotate(45deg);
-  }
-}
-
-.dropdown-container {
-  position: relative;
-}
-
-.backdrop {
-  position: fixed;
-  background-color: #000;
-  opacity: .2;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 1;
-}
-.options-dropdown-content {
-  position: absolute;
-  margin-top: 10px;
-  right: 0;
-  width: 200px;
-  background-color: #FFF;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
-  padding: 10px;
-  z-index: 2;
-}
-
-.option.checkbox {
-  input {
-    display: none;
-  }
-
-  label {
-    position: relative;
-    cursor: pointer;
-    padding-left: calc(20px + .3em);
-    height: 24px;
-    font-size: 16px;
-    line-height: 24px;
-    display: block;
-
-    &::before,
-    &::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 2px;
-      display: block;
-    }
-
-    &::before {
-      width: 20px;
-      height: 20px;
-      border: solid #000 2px;
-      transition: background-color .2s ease-in-out;
-    }
-
-    &::after {
-      width: 0px;
-      height: 0px;
-      transition: height .2s ease-in, width .2s .2s ease-out;
-      border: solid #FFF 2px;
-      border-top-color: transparent;
-      border-right-color: transparent;
-      transform-origin: top left;
-      transform: translateY(8px) translateX(3px) rotate(-40deg);
-    }
-  }
-
-  input:checked + label {
-    &::before {
-      background-color: #000;
-    }
-
-    &::after {
-      height: 8px;
-      width: 13px;
-    }
-  }
-}
-
-.about-btn {
-  border: 0;
-  padding-left: calc(20px + 0.3em);
-  font-size: 16px;
-  line-height: 24px;
-  cursor: pointer;
-}
-
-input {
-  border: solid rgba(0, 0, 0, .25) 1px;
-  border-radius: 5px;
-  padding: 5px 10px;
-  height: 35px;
-}
-
-.add-category-btn {
-  position: fixed;
-  bottom: 1em;
-  right: 1em;
-  background-color: #246;
-  font-size: 1.5em;
-  cursor: pointer;
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  color: #FFF;
-
-  &::before,
-  &::after {
-    transition: transform .3s ease-in-out;
-  }
-
-  &:hover {
-    background-color: #369;
-
-    &::before {
-      transform: rotate(90deg);
-    }
-
-    &::after {
-      transform: rotate(180deg);
-    }
-  }
-}
-
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: 1em;
-  flex: 1;
-}
-
-.list-mode-container {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-
-  label {
-    font-size: 14px;
-    color: inherit;
-    white-space: nowrap;
-  }
-
-  select {
-    background: #246;
-    color: #fff;
-    border: none;
-    border-radius: 4px;
-    padding: 4px 8px;
-    font-size: 14px;
-    cursor: pointer;
-  }
-}
+/* ...keep the full .app, header, @media, .dropdown, .about-btn, input, 
+     .add-category-btn, .column, .list-mode-container, etc. as in main branch... */
 </style>

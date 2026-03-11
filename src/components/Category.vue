@@ -1,7 +1,7 @@
 <template>
   <section class="kink-category">
     <header>
-      <h2>{{ category.name }}</h2>
+      <h2>{{ localCategory.name }}</h2>
       <button class="add-icon add-kink icon-button" @click="addKink()">
         <span class="sr-only tooltip">Add Kink</span>
       </button>
@@ -14,12 +14,13 @@
     </header>
     <div class="category-kinks">
       <Kink
-        v-for="kink in category.kinks"
-        :key="`${category.id}-${kink.id}`"
+        v-for="kink in localCategory.kinks"
+        :key="`${localCategory.id}-${kink.id}`"
         :kink="kink"
-        :category="category"
+        :category="localCategory"
         :ratings="ratings"
         @remove="removeKink(kink)"
+        @update:kink="updateKink"
         class="kink-item"
       />
     </div>
@@ -29,42 +30,52 @@
 <script setup lang="ts">
 import { InKink, InKinkCategory } from '@/types/kinks'
 import { Rating } from '@/types/ratings';
+import { ref, watch } from 'vue';
 import { showDialog } from './Dialogs/dialog';
 import EditCategoryDialog from './Dialogs/EditCategoryDialog.vue';
 import Kink from './Kink.vue';
 
 const props = defineProps<{
-  category: InKinkCategory;
-  ratings: Rating[];
+  category: InKinkCategory,
+  ratings: Rating[]
 }>();
 
 const emit = defineEmits<{
+  (e: 'update:category', updated: InKinkCategory): void;
   (e: 'removeCategory'): void;
   (e: 'addKink'): void;
   (e: 'removeKink', kink: InKink): void;
 }>();
 
+// Deep clone for local mutation (avoid props mutation)
+const localCategory = ref<InKinkCategory>(JSON.parse(JSON.stringify(props.category)));
+
+watch(() => props.category, (newVal) => {
+  localCategory.value = JSON.parse(JSON.stringify(newVal));
+}, { deep: true });
+
 async function editCategory() {
-  type CategoryModalResult = false | Pick<InKinkCategory, 'name' | 'subcategories'>;
+  type CategoryModalResult = false | Pick<InKinkCategory, "name" | "subcategories">;
   const result: CategoryModalResult = await showDialog(EditCategoryDialog, {
-    category: props.category,
+    category: localCategory.value,
   });
   if (!result) return;
 
-  props.category.name = result.name;
-  type Ratings = Record<string, string>;
-  props.category.subcategories = result.subcategories;
-  props.category.kinks = props.category.kinks.map((kink): InKink => {
+  localCategory.value.name = result.name;
+  localCategory.value.subcategories = result.subcategories;
+  localCategory.value.kinks = localCategory.value.kinks.map((kink): InKink => {
     return {
       ...kink,
-      ratings: result.subcategories.reduce((ratings, subcategory): Ratings => {
+      ratings: result.subcategories.reduce((ratings, subcategory) => {
         return {
           ...ratings,
           [subcategory]: kink.ratings[subcategory] || props.ratings[0].name
         };
-      }, {}),
+      }, {} as Record<string, string>),
     }
   });
+
+  emit('update:category', localCategory.value);
 }
 
 function removeCategory() {
@@ -78,13 +89,23 @@ function addKink() {
 function removeKink(kink: InKink) {
   emit('removeKink', kink);
 }
+
+// Handle updates from Kink child components
+function updateKink(updatedKink: InKink) {
+  const idx = localCategory.value.kinks.findIndex(k => k.id === updatedKink.id);
+  if (idx !== -1) {
+    localCategory.value.kinks.splice(idx, 1, { ...updatedKink });
+    emit('update:category', localCategory.value);
+  }
+}
 </script>
 
 <style scoped lang="scss">
 .kink-category {
   background-color: #FFF;
+  border: solid #999 1px;
   border-radius: 3px;
-  padding: .5em;
+  padding: 0 0 .25em;
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%), 0 1px 2px rgb(0 0 0 / 24%);
 }
 
@@ -92,20 +113,32 @@ header {
   display: flex;
   align-items: center;
   gap: .2em;
+  background-color: #666;
+  color: #FFF;
+  padding: 4px 8px;
+  border-bottom: solid #999 1px;
+  border-radius: 2px 2px 0 0;
 }
 
 h2 {
   flex: 1;
+  font-size: 18px;
+  margin: 0;
+  padding: 0;
 }
 
+// Card action icon buttons
 button {
   width: 30px;
   aspect-ratio: 1;
   border: 0;
   cursor: pointer;
+  color: #FFF !important;
+  background: none;
+  transition: background 0.2s;
 
   &:hover {
-    background-color: rgba(0, 0, 0, .1);
+    background-color: rgba(255, 255, 255, 0.2);
   }
 }
 
@@ -116,36 +149,11 @@ button {
   padding: .25em .25em 0;
 }
 
-.add-kink {
-  outline: solid rgba(0, 128, 0, .5) 1px;
-  outline-offset: -1px;
-  filter: saturate(0);
-  color: #090;
-
-  &:hover {
-    filter: saturate(1);
-  }
-}
-
-.edit-category {
-  outline: solid rgba(0, 0, 228, .4) 1px;
-  outline-offset: -1px;
-  filter: saturate(0);
-  color: #00C;
-
-  &:hover {
-    filter: saturate(1);
-  }
-}
-
+.add-kink,
+.edit-category,
 .remove-category {
-  outline: solid rgba(228, 0, 0, .4) 1px;
+  outline: solid rgba(255,255,255,0.4) 1px;
   outline-offset: -1px;
-  filter: saturate(0);
-  color: #C00;
-
-  &:hover {
-    filter: saturate(1);
-  }
+  color: #FFF !important;
 }
 </style>
