@@ -116,10 +116,10 @@ export default class Category extends Vue {
 <style scoped lang="scss">
 .kink-category {
   background-color: #FFF;
+  border: solid #999 1px;
   border-radius: 3px;
   padding: 0 0 .25em;
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%), 0 1px 2px rgb(0 0 0 / 24%);
-  border: solid #999 1px;
 }
 
 header {
@@ -140,12 +140,15 @@ h2 {
   padding: 0;
 }
 
+// Card action icon buttons
 button {
   width: 30px;
   aspect-ratio: 1;
   border: 0;
   cursor: pointer;
-  color: #FFF;
+  color: #FFF !important;
+  background: none;
+  transition: background 0.2s;
 
   &:hover {
     background-color: rgba(255, 255, 255, 0.2);
@@ -159,21 +162,11 @@ button {
   padding: .25em .25em 0;
 }
 
-.add-kink {
-  outline: solid rgba(255, 255, 255, 0.5) 1px;
-  outline-offset: -1px;
-  color: #FFF;
-}
-
-.edit-category {
-  outline: solid rgba(255, 255, 255, 0.4) 1px;
-  outline-offset: -1px;
-  color: #FFF;
-}
-
+.add-kink,
+.edit-category,
 .remove-category {
-  outline: solid rgba(255, 255, 255, 0.4) 1px;
+  outline: solid rgba(255,255,255,0.4) 1px;
   outline-offset: -1px;
-  color: #FFF;
+  color: #FFF !important;
 }
 </style>
