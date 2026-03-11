@@ -169,8 +169,7 @@ const RAW_DATA: RawKinkCategory[] = [
             { name: 'Brat', visibleIn: s },
             { name: 'Brat tamer', visibleIn: s },
             { name: 'Discipline', visibleIn: s },
-            { name: 'Begging', visibleIn: s },
-            { name: 'Handler / pet', visibleIn: d },
+            { name: 'Begging', visibleIn: d },
         ],
     },
     {
@@ -383,11 +382,11 @@ export const getDefaultKinkContent = (defaultRating: string): InKinkCategory[] =
     );
 
 export const getDefaultRatings = (): Rating[] => [
-    { name: 'Not Entered', color: '#FFF' },
-    { name: 'Favorite', color: '#6DB5FE' },
-    { name: 'Like', color: '#23FD22' },
-    { name: 'Curious', color: '#FDFD6B' },
-    { name: 'No', color: '#920000' },
-    { name: 'Soft Limit', color: '#DB6C00' },
-    { name: 'Hard Limit', color: '#5a0000' },
+    { name: 'Not Entered', color: '#FFFFFF' },
+    { name: 'Favorite',    color: '#6DB5FE' },
+    { name: 'Like',        color: '#23FD22' },
+    { name: 'Curious',     color: '#FDFD6B' },
+    { name: 'No',          color: '#920000' },
+    { name: 'Soft Limit',  color: '#DB6C00' },
+    { name: 'Hard Limit',  color: '#3A0000' },
 ];
